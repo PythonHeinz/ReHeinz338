@@ -1,0 +1,152 @@
+// Host-Test der Engine (ohne Android): g++ -std=c++20 -O2 -I engine tests/engine_test.cpp
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+
+#include "engine.h"
+
+static int fails = 0;
+#define CHECK(c, msg)                                   \
+    do {                                                \
+        if (!(c)) { std::printf("FAIL: %s\n", msg); ++fails; } \
+        else std::printf("ok:   %s\n", msg);            \
+    } while (0)
+
+static void stats(const std::vector<float>& b, float& peak, double& rms, bool& finite) {
+    peak = 0; rms = 0; finite = true;
+    for (float v : b) {
+        if (!std::isfinite(v)) { finite = false; continue; }
+        peak = std::max(peak, std::fabs(v));
+        rms += double(v) * v;
+    }
+    rms = std::sqrt(rms / std::max<size_t>(1, b.size()));
+}
+
+static void writeWav(const char* path, const std::vector<float>& b, int sr) {
+    FILE* f = std::fopen(path, "wb");
+    if (!f) return;
+    const uint32_t n = uint32_t(b.size()) * 2, rate = sr, br = sr * 4;
+    const uint16_t ch = 2, bits = 16, ba = 4, fmt = 1;
+    uint32_t sz = 36 + n, fs = 16;
+    std::fwrite("RIFF", 1, 4, f); std::fwrite(&sz, 4, 1, f); std::fwrite("WAVEfmt ", 1, 8, f);
+    std::fwrite(&fs, 4, 1, f); std::fwrite(&fmt, 2, 1, f); std::fwrite(&ch, 2, 1, f);
+    std::fwrite(&rate, 4, 1, f); std::fwrite(&br, 4, 1, f); std::fwrite(&ba, 2, 1, f); std::fwrite(&bits, 2, 1, f);
+    std::fwrite("data", 1, 4, f); std::fwrite(&n, 4, 1, f);
+    for (float v : b) { int16_t s = int16_t(std::max(-1.f, std::min(1.f, v)) * 32767); std::fwrite(&s, 2, 1, f); }
+    std::fclose(f);
+}
+
+int main(int argc, char** argv) {
+    const int sr = 48000;
+    {
+        // 1) Audio: zwei Takte im Demo-Pattern, endlich, nicht stumm, nicht uebersteuert
+        rh::Engine e(sr);
+        e.setBpm(120);
+        e.setPlaying(true);
+        std::vector<float> buf(size_t(sr) * 4 * 2);  // 4 s = 2 Takte bei 120 BPM
+        for (size_t i = 0; i < buf.size(); i += 2 * 256) e.render(&buf[i], int(std::min<size_t>(256, (buf.size() - i) / 2)));
+        float peak; double rms; bool fin;
+        stats(buf, peak, rms, fin);
+        std::printf("   peak=%.3f rms=%.4f\n", peak, rms);
+        CHECK(fin, "Ausgabe ist endlich (kein NaN/Inf)");
+        CHECK(rms > 0.01, "Ausgabe ist nicht stumm");
+        CHECK(peak <= 1.0f, "Spitze <= 1.0");
+        if (argc > 1) writeWav(argv[1], buf, sr);
+    }
+    {
+        // 2) Timing: Schritte exakt im Abstand von 60/BPM/4 Sekunden, unabhaengig von der Blockgroesse
+        for (int block : {64, 256, 480, 1000}) {
+            rh::Engine e(sr);
+            std::vector<int64_t> log;
+            e.stepLog = &log;
+            e.setBpm(137);
+            e.setPlaying(true);
+            std::vector<float> buf(size_t(block) * 2);
+            for (int n = 0; n < sr * 8 / block; ++n) e.render(buf.data(), block);
+            const double ideal = sr * 60.0 / (137.0 * 4.0);
+            double maxErr = 0;
+            for (size_t i = 0; i < log.size(); ++i) maxErr = std::max(maxErr, std::fabs(double(log[i]) - ideal * i));
+            char m[96];
+            std::snprintf(m, sizeof m, "Schritt-Timing Block %d: %zu Schritte, max. Abweichung %.2f Samples", block, log.size(), maxErr);
+            CHECK(log.size() > 30 && maxErr <= 1.0, m);
+        }
+    }
+    {
+        // 3) Shuffle: Paarlaenge bleibt gleich, ungerade Schritte kommen spaeter
+        rh::Engine e(sr);
+        std::vector<int64_t> log;
+        e.stepLog = &log;
+        e.setBpm(120);
+        e.setShuffle(1.f);  // 0.34
+        e.setPlaying(true);
+        std::vector<float> buf(512);
+        for (int n = 0; n < sr * 4 / 256; ++n) e.render(buf.data(), 256);
+        const double base = sr * 60.0 / 480.0;  // 6000
+        bool ok = log.size() > 10;
+        for (size_t i = 2; ok && i + 2 < log.size(); i += 2) {
+            ok = std::fabs(double(log[i + 2] - log[i]) - 2 * base) <= 1.0;                 // Paar = 2 Basisschritte
+            ok = ok && std::fabs(double(log[i + 1] - log[i]) - base * 1.34) <= 1.5;        // gerader Schritt gedehnt
+        }
+        CHECK(ok, "Shuffle: Paarlaenge konstant, gerader Schritt gedehnt");
+    }
+    {
+        // 4) Stopp: nach Stopp klingt der Bass/Drum-Ausklang ab, keine neuen Schritte
+        rh::Engine e(sr);
+        std::vector<int64_t> log;
+        e.stepLog = &log;
+        e.setPlaying(true);
+        std::vector<float> buf(512);
+        for (int n = 0; n < 200; ++n) e.render(buf.data(), 256);
+        e.setPlaying(false);
+        e.render(buf.data(), 256);
+        const size_t n0 = log.size();
+        for (int n = 0; n < 400; ++n) e.render(buf.data(), 256);
+        CHECK(log.size() == n0 && !e.playing() && e.currentStep() == -1, "Stopp beendet den Takt");
+    }
+    {
+        // 5) Bass: Cutoff veraendert den Klang (hoeher = mehr Energie), Slide bleibt endlich
+        double rmsLow = 0, rmsHigh = 0;
+        for (int pass = 0; pass < 2; ++pass) {
+            rh::Synth303 s;
+            s.init(sr);
+            s.setParam(rh::P303_CUTOFF, pass ? 0.9f : 0.1f);
+            s.setParam(rh::P303_ENVMOD, 0.f);
+            s.setParam(rh::P303_RESO, 0.2f);
+            s.noteOn(45, false, false);
+            double acc = 0;
+            bool fin = true;
+            for (int i = 0; i < sr; ++i) {
+                if (i == 20000) s.noteOn(52, true, true);
+                float v = s.process();
+                if (!std::isfinite(v)) fin = false;
+                acc += double(v) * v;
+            }
+            CHECK(fin, pass ? "303 endlich (Cutoff hoch)" : "303 endlich (Cutoff tief)");
+            (pass ? rmsHigh : rmsLow) = std::sqrt(acc / sr);
+        }
+        std::printf("   rms tief=%.4f hoch=%.4f\n", rmsLow, rmsHigh);
+        CHECK(rmsHigh > rmsLow * 1.2, "303: hoeherer Cutoff = mehr Energie");
+    }
+    {
+        // 6) Jede Drum-Stimme: klingt, endlich, klingt aus
+        for (int v = 0; v < rh::D_COUNT; ++v) {
+            rh::Drum808 d;
+            d.init(sr);
+            d.trigger(v, 1.f);
+            double early = 0, late = 0;
+            bool fin = true;
+            for (int i = 0; i < sr * 3; ++i) {
+                float x = d.process();
+                if (!std::isfinite(x)) fin = false;
+                if (i < sr / 4) early += double(x) * x;
+                if (i > sr * 2) late += double(x) * x;
+            }
+            char m[64];
+            std::snprintf(m, sizeof m, "Drum %d: klingt, endlich, klingt aus", v);
+            CHECK(fin && early > 1e-4 && late < early * 0.01, m);
+        }
+    }
+    std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
+    return fails ? 1 : 0;
+}

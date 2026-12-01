@@ -1,0 +1,209 @@
+package de.heinz.reheinz338
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+private val Bg = Color(0xFF15110E)
+private val Panel = Color(0xFF241D18)
+private val Amber = Color(0xFFFFB020)
+private val Red = Color(0xFFFF4B3A)
+private val Dim = Color(0xFF3A3029)
+private val Txt = Color(0xFFE8DCCB)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Native.start()
+        setContent { TestUi() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Native.start()
+    }
+
+    override fun onStop() {
+        // Im Hintergrund kein Ton und kein Stream
+        Native.setPlaying(false)
+        Native.stop()
+        super.onStop()
+    }
+}
+
+@Composable
+private fun TestUi() {
+    var playing by remember { mutableStateOf(false) }
+    var bpm by remember { mutableFloatStateOf(124f) }
+    var shuffle by remember { mutableFloatStateOf(0f) }
+    var step by remember { mutableIntStateOf(-1) }
+    val bass = remember { List(2) { b -> mutableStateListOf<Int>().apply { addAll(List(16) { Native.getBassStep(b, it) }) } } }
+    val drums = remember { List(11) { v -> mutableStateListOf<Boolean>().apply { addAll(List(16) { Native.getDrumStep(v, it) }) } } }
+    val accent = remember { mutableStateListOf<Boolean>().apply { addAll(List(16) { Native.getDrumAccent(it) }) } }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            step = Native.currentStep()
+            delay(30)
+        }
+    }
+
+    Column(
+        Modifier.fillMaxWidth().background(Bg).verticalScroll(rememberScrollState()).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("ReHeinz338 - Etappe 1 (Testoberflaeche)", color = Amber, fontSize = 16.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = {
+                playing = !playing
+                Native.setPlaying(playing)
+            }) { Text(if (playing) "STOP" else "PLAY") }
+            Text("%03d".format(bpm.toInt()), color = Red, fontSize = 28.sp)
+            Text("BPM", color = Txt, fontSize = 12.sp)
+        }
+        LabeledSlider("Tempo", bpm, 60f, 180f) { bpm = it; Native.setBpm(it) }
+        LabeledSlider("Shuffle", shuffle, 0f, 1f) { shuffle = it; Native.setShuffle(it) }
+
+        for (b in 0..1) BassPanel(b, if (b == 0) "303 A" else "303 B", bass[b], step)
+        DrumPanel(drums, accent, step)
+
+        Panel("Mixer") {
+            LabeledSlider("Bass A", 0.8f, 0f, 1f) { Native.setGain(0, it) }
+            LabeledSlider("Bass B", 0.8f, 0f, 1f) { Native.setGain(1, it) }
+            LabeledSlider("Drums", 0.8f, 0f, 1f) { Native.setGain(2, it) }
+        }
+    }
+}
+
+@Composable
+private fun Panel(title: String, content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(6.dp)).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(title, color = Amber, fontSize = 13.sp)
+        content()
+    }
+}
+
+@Composable
+private fun LabeledSlider(label: String, initial: Float, min: Float, max: Float, onChange: (Float) -> Unit) {
+    var v by remember { mutableFloatStateOf(initial) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Txt, fontSize = 12.sp, modifier = Modifier.width(64.dp))
+        Slider(value = v, onValueChange = { v = it; onChange(it) }, valueRange = min..max, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun StepCell(on: Boolean, playhead: Boolean, selected: Boolean, label: String, modifier: Modifier, onClick: () -> Unit) {
+    val color = when {
+        on && playhead -> Red
+        on -> Amber
+        playhead -> Color(0xFF6A4B3A)
+        else -> Dim
+    }
+    Box(
+        modifier
+            .aspectRatio(0.8f)
+            .background(color, RoundedCornerShape(3.dp))
+            .border(if (selected) 2.dp else 0.dp, Txt, RoundedCornerShape(3.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { if (label.isNotEmpty()) Text(label, color = Bg, fontSize = 8.sp) }
+}
+
+@Composable
+private fun BassPanel(b: Int, title: String, steps: MutableList<Int>, playStep: Int) {
+    var sel by remember { mutableIntStateOf(0) }
+    Panel(title) {
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (s in 0 until 16) {
+                val st = BassStep.unpack(steps[s])
+                StepCell(st.gate, playStep == s, sel == s, if (st.gate) noteName(st.note) else "", Modifier.weight(1f)) { sel = s }
+            }
+        }
+        val cur = BassStep.unpack(steps[sel])
+        fun put(n: BassStep) { steps[sel] = n.pack(); Native.setBassStep(b, sel, n.pack()) }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Schritt ${sel + 1}: ${noteName(cur.note)}", color = Txt, fontSize = 12.sp)
+            Button(onClick = { put(cur.copy(gate = !cur.gate)); if (!cur.gate) Native.previewBass(b, cur.note) }) { Text(if (cur.gate) "Gate an" else "Gate aus", fontSize = 11.sp) }
+            Button(onClick = { put(cur.copy(accent = !cur.accent)) }) { Text(if (cur.accent) "Acc an" else "Acc aus", fontSize = 11.sp) }
+            Button(onClick = { put(cur.copy(slide = !cur.slide)) }) { Text(if (cur.slide) "Sld an" else "Sld aus", fontSize = 11.sp) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(onClick = { val n = (cur.note - 12).coerceAtLeast(12); put(cur.copy(note = n)); Native.previewBass(b, n) }) { Text("-Okt", fontSize = 11.sp) }
+            Button(onClick = { val n = (cur.note - 1).coerceAtLeast(12); put(cur.copy(note = n)); Native.previewBass(b, n) }) { Text("-1", fontSize = 11.sp) }
+            Button(onClick = { val n = (cur.note + 1).coerceAtMost(84); put(cur.copy(note = n)); Native.previewBass(b, n) }) { Text("+1", fontSize = 11.sp) }
+            Button(onClick = { val n = (cur.note + 12).coerceAtMost(84); put(cur.copy(note = n)); Native.previewBass(b, n) }) { Text("+Okt", fontSize = 11.sp) }
+        }
+        val names = listOf("Cutoff", "Reso", "EnvMod", "Decay", "Accent", "Wave", "Tune", "Volume")
+        for (id in 0 until 8) {
+            LabeledSlider(names[id], Native.getBassParam(b, id), 0f, 1f) { Native.setBassParam(b, id, it) }
+        }
+        Text("Wave: links = Saege, rechts = Rechteck", color = Dim, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun DrumPanel(drums: List<MutableList<Boolean>>, accent: MutableList<Boolean>, playStep: Int) {
+    Panel("808 Drums") {
+        for (v in 0 until 11) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(DRUM_NAMES[v], color = Txt, fontSize = 11.sp, modifier = Modifier.width(26.dp).clickable { Native.previewDrum(v) })
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
+                    for (s in 0 until 16) {
+                        StepCell(drums[v][s], playStep == s, false, "", Modifier.weight(1f)) {
+                            drums[v][s] = !drums[v][s]
+                            Native.setDrumStep(v, s, drums[v][s])
+                        }
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("AC", color = Txt, fontSize = 11.sp, modifier = Modifier.width(26.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
+                for (s in 0 until 16) {
+                    StepCell(accent[s], playStep == s, false, "", Modifier.weight(1f)) {
+                        accent[s] = !accent[s]
+                        Native.setDrumAccent(s, accent[s])
+                    }
+                }
+            }
+        }
+        Text("Kuerzel antippen = anhoeren", color = Dim, fontSize = 10.sp)
+    }
+}

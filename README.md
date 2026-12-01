@@ -1,0 +1,23 @@
+# ReHeinz338
+
+Native Android-Groovebox (Google Pixel, arm64) mit zwei Bass-Synths im 303-Stil, Drums im 808-/909-Stil,
+16-Schritt-Sequencer und Effekten. Eigenes Design, keine Samples, alles wird berechnet.
+Schwesterprojekt zur Web-Version ReHeinz in [AIUIheinz](https://github.com/PythonHeinz/AIUIheinz).
+
+## Installieren (Pixel)
+APK laden: <https://github.com/PythonHeinz/ReHeinz338/releases/download/latest/ReHeinz338-arm64.apk>
+Datei oeffnen, einmalig "Unbekannte Apps installieren" erlauben. Gebaut wird die APK von GitHub Actions bei jedem Push auf `main`.
+
+## Aufbau
+- `engine/` C++20-DSP (Header-only): `engine.h` Taktgeber+Mixer, `synth303.h`, `drum808.h`, `dsp.h`
+- `app/src/main/cpp/` JNI + Oboe-Audioausgabe
+- `app/src/main/java/` Kotlin/Compose-Oberflaeche
+- `tests/engine_test.cpp` Host-Tests (Timing, Klang endlich/nicht stumm, Shuffle, Stopp)
+
+## Etappen
+1. Projekt, Engine, 303 x2 + 808, Testoberflaeche (**dieser Stand**)
+2. 909-Drums, Effekte (PCF, Delay, Distortion, Compressor), komplette Hardware-Oberflaeche, Hochformat
+3. WAV-Export in den Musikordner (fuer heinzPAD), Feinschliff
+
+## Host-Tests
+    g++ -std=c++20 -O2 -I engine tests/engine_test.cpp -o engine_test && ./engine_test [ausgabe.wav]

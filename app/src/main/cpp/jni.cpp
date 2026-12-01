@@ -1,0 +1,145 @@
+// ReHeinz338 - JNI-Bruecke und Oboe-Audioausgabe (Stereo, Float, niedrige Latenz)
+#include <android/log.h>
+#include <jni.h>
+#include <oboe/Oboe.h>
+
+#include <memory>
+#include <mutex>
+
+#include "engine.h"
+
+#define LOG_TAG "ReHeinz338"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+
+namespace {
+
+class AudioOut : public oboe::AudioStreamDataCallback, public oboe::AudioStreamErrorCallback {
+public:
+    bool start() {
+        std::lock_guard<std::mutex> lk(mu_);
+        return open();
+    }
+    void stop() {
+        std::lock_guard<std::mutex> lk(mu_);
+        if (stream_) {
+            stream_->stop();
+            stream_->close();
+            stream_.reset();
+        }
+    }
+    rh::Engine* engine() { return engine_.get(); }
+
+    oboe::DataCallbackResult onAudioReady(oboe::AudioStream*, void* data, int32_t frames) override {
+        if (engine_) engine_->render(static_cast<float*>(data), frames);
+        return oboe::DataCallbackResult::Continue;
+    }
+    // Ausgabegeraet gewechselt (z. B. Kopfhoerer abgezogen): neu oeffnen
+    void onErrorAfterClose(oboe::AudioStream*, oboe::Result r) override {
+        if (r == oboe::Result::ErrorDisconnected) {
+            std::lock_guard<std::mutex> lk(mu_);
+            stream_.reset();
+            open();
+        }
+    }
+
+private:
+    bool open() {
+        if (stream_) return true;
+        oboe::AudioStreamBuilder b;
+        b.setDirection(oboe::Direction::Output)
+            ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
+            ->setSharingMode(oboe::SharingMode::Exclusive)
+            ->setFormat(oboe::AudioFormat::Float)
+            ->setChannelCount(2)
+            ->setUsage(oboe::Usage::Media)
+            ->setDataCallback(this)
+            ->setErrorCallback(this);
+        if (b.openStream(stream_) != oboe::Result::OK) {
+            LOGI("openStream fehlgeschlagen");
+            stream_.reset();
+            return false;
+        }
+        const float sr = static_cast<float>(stream_->getSampleRate());
+        if (!engine_ || engineRate_ != sr) {
+            engine_ = std::make_unique<rh::Engine>(sr);
+            engineRate_ = sr;
+        }
+        stream_->setBufferSizeInFrames(stream_->getFramesPerBurst() * 2);
+        LOGI("Audio: %d Hz, Burst %d", stream_->getSampleRate(), stream_->getFramesPerBurst());
+        return stream_->requestStart() == oboe::Result::OK;
+    }
+
+    std::mutex mu_;
+    std::shared_ptr<oboe::AudioStream> stream_;
+    std::unique_ptr<rh::Engine> engine_;
+    float engineRate_ = 0.f;
+};
+
+AudioOut g;
+
+}  // namespace
+
+extern "C" {
+
+#define FN(name) Java_de_heinz_reheinz338_Native_##name
+
+JNIEXPORT jboolean JNICALL FN(start)(JNIEnv*, jobject) { return g.start(); }
+JNIEXPORT void JNICALL FN(stop)(JNIEnv*, jobject) { g.stop(); }
+
+JNIEXPORT void JNICALL FN(setPlaying)(JNIEnv*, jobject, jboolean on) {
+    if (auto* e = g.engine()) e->setPlaying(on);
+}
+JNIEXPORT void JNICALL FN(setBpm)(JNIEnv*, jobject, jfloat v) {
+    if (auto* e = g.engine()) e->setBpm(v);
+}
+JNIEXPORT void JNICALL FN(setShuffle)(JNIEnv*, jobject, jfloat v) {
+    if (auto* e = g.engine()) e->setShuffle(v);
+}
+JNIEXPORT void JNICALL FN(setGain)(JNIEnv*, jobject, jint ch, jfloat v) {
+    if (auto* e = g.engine()) e->setGain(ch, v);
+}
+JNIEXPORT jint JNICALL FN(currentStep)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->currentStep() : -1;
+}
+
+JNIEXPORT void JNICALL FN(setBassStep)(JNIEnv*, jobject, jint bass, jint step, jint packed) {
+    if (auto* e = g.engine()) e->setBassStep(bass, step, static_cast<uint16_t>(packed));
+}
+JNIEXPORT jint JNICALL FN(getBassStep)(JNIEnv*, jobject, jint bass, jint step) {
+    auto* e = g.engine();
+    return e ? e->bassStep(bass, step) : 0;
+}
+JNIEXPORT void JNICALL FN(setBassParam)(JNIEnv*, jobject, jint bass, jint id, jfloat v) {
+    if (auto* e = g.engine()) e->bass(bass).setParam(id, v);
+}
+JNIEXPORT jfloat JNICALL FN(getBassParam)(JNIEnv*, jobject, jint bass, jint id) {
+    auto* e = g.engine();
+    return e ? e->bass(bass).param(id) : 0.f;
+}
+JNIEXPORT void JNICALL FN(previewBass)(JNIEnv*, jobject, jint bass, jint note) {
+    if (auto* e = g.engine()) e->previewBass(bass, note);
+}
+
+JNIEXPORT void JNICALL FN(setDrumStep)(JNIEnv*, jobject, jint voice, jint step, jboolean on) {
+    if (auto* e = g.engine()) e->setDrumStep(voice, step, on);
+}
+JNIEXPORT jboolean JNICALL FN(getDrumStep)(JNIEnv*, jobject, jint voice, jint step) {
+    auto* e = g.engine();
+    return e ? e->drumStep(voice, step) : false;
+}
+JNIEXPORT void JNICALL FN(setDrumAccent)(JNIEnv*, jobject, jint step, jboolean on) {
+    if (auto* e = g.engine()) e->setDrumAccent(step, on);
+}
+JNIEXPORT jboolean JNICALL FN(getDrumAccent)(JNIEnv*, jobject, jint step) {
+    auto* e = g.engine();
+    return e ? e->drumAccentStep(step) : false;
+}
+JNIEXPORT void JNICALL FN(setDrumParam)(JNIEnv*, jobject, jint voice, jint id, jfloat v) {
+    if (auto* e = g.engine()) e->drums().setParam(voice, id, v);
+}
+JNIEXPORT void JNICALL FN(previewDrum)(JNIEnv*, jobject, jint voice) {
+    if (auto* e = g.engine()) e->previewDrum(voice);
+}
+
+}  // extern "C"
