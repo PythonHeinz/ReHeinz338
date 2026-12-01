@@ -28,7 +28,20 @@ jobs:
         with:
           gradle-version: 8.9
 
+      - name: Signierschluessel aus Secret (falls vorhanden)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/reheinz.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/reheinz.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Kein KEYSTORE_B64-Secret - Debug-Schluessel, Updates ueber die App klappen nicht"
+          fi
+
       - name: APK bauen (Release, arm64-v8a)
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle --no-daemon :app:assembleRelease
 
       - name: APK umbenennen
@@ -46,4 +59,4 @@ jobs:
           gh release delete latest --cleanup-tag -y || true
           gh release create latest ReHeinz338-arm64.apk \
             --title "ReHeinz338 (neuester Stand)" \
-            --notes "Automatisch gebaut aus ${GITHUB_SHA::7}. Nur fuer Google Pixel (arm64). Installieren: Datei laden und oeffnen, 'Unbekannte Apps' einmal erlauben."
+            --notes "build=${GITHUB_RUN_NUMBER}. Automatisch gebaut aus ${GITHUB_SHA::7}. Nur fuer Google Pixel (arm64). Installieren: Datei laden und oeffnen, 'Unbekannte Apps' einmal erlauben."

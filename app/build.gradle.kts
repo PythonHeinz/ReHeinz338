@@ -12,8 +12,8 @@ android {
         applicationId = "de.heinz.reheinz338"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0-etappe1"
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionName = "0.2.0-etappe1"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
             cmake {
@@ -23,11 +23,24 @@ android {
         }
     }
 
+    signingConfigs {
+        // Fester Projektschluessel aus GitHub-Secrets (siehe README). Ohne Secrets: Debug-Schluessel.
+        val ksFile = System.getenv("KEYSTORE_FILE")
+        if (ksFile != null && file(ksFile).exists()) {
+            create("heinz") {
+                storeFile = file(ksFile)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = "reheinz"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
             // Mit dem Debug-Schluessel signiert, damit die APK direkt installierbar ist (kein Store).
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("heinz") ?: signingConfigs.getByName("debug")
         }
     }
 

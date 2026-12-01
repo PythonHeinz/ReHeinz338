@@ -34,7 +34,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Bg = Color(0xFF15110E)
 private val Panel = Color(0xFF241D18)
@@ -98,6 +103,8 @@ private fun TestUi() {
 
         for (b in 0..1) BassPanel(b, if (b == 0) "303 A" else "303 B", bass[b], step)
         DrumPanel(drums, accent, step)
+
+        UpdatePanel()
 
         Panel("Mixer") {
             LabeledSlider("Bass A", 0.8f, 0f, 1f) { Native.setGain(0, it) }
@@ -205,5 +212,38 @@ private fun DrumPanel(drums: List<MutableList<Boolean>>, accent: MutableList<Boo
             }
         }
         Text("Kuerzel antippen = anhoeren", color = Dim, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun UpdatePanel() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("Installiert: Build ${Updater.installedBuild(ctx)}") }
+    var busy by remember { mutableStateOf(false) }
+    Panel("Update") {
+        Text(status, color = Txt, fontSize = 12.sp)
+        Button(enabled = !busy, onClick = {
+            busy = true
+            status = "Pruefe ..."
+            scope.launch {
+                try {
+                    val info = withContext(Dispatchers.IO) { Updater.fetchLatest() }
+                    val mine = Updater.installedBuild(ctx)
+                    if (info.build <= mine) {
+                        status = "Aktuell (Build $mine)"
+                    } else {
+                        status = "Lade Build ${info.build} ..."
+                        val f = withContext(Dispatchers.IO) { Updater.download(ctx, info) { p -> status = "Lade Build ${info.build}: $p %" } }
+                        status = if (Updater.install(ctx, f)) "Installer geoeffnet (Build ${info.build})"
+                        else "Bitte 'Installieren aus dieser Quelle' erlauben, dann nochmal druecken"
+                    }
+                } catch (e: Exception) {
+                    status = "Fehler: ${e.message}"
+                }
+                busy = false
+            }
+        }) { Text("Nach Update suchen", fontSize = 12.sp) }
+        Text("Netzwerk wird nur bei diesem Knopf genutzt.", color = Dim, fontSize = 10.sp)
     }
 }

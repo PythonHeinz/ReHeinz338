@@ -21,3 +21,9 @@ Datei oeffnen, einmalig "Unbekannte Apps installieren" erlauben. Gebaut wird die
 
 ## Host-Tests
     g++ -std=c++20 -O2 -I engine tests/engine_test.cpp -o engine_test && ./engine_test [ausgabe.wav]
+
+## Update-Knopf und Signierschluessel
+Die App sucht per Knopf im Release `latest` nach einer neueren Build-Nummer (`build=N` in der Release-Beschreibung = `versionCode`),
+laedt die APK und oeffnet den Android-Installer. Damit Android Updates annimmt, muss jeder Build mit demselben Schluessel signiert sein.
+Der Schluessel liegt nicht im Repo, sondern als GitHub-Secrets `KEYSTORE_B64` (Base64 der .jks, Alias `reheinz`) und `KEYSTORE_PASSWORD`.
+Ohne Secrets baut der Workflow mit einem Debug-Schluessel (installierbar, aber ohne Update ueber die App).
