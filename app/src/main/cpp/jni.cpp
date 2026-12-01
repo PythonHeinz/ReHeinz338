@@ -165,4 +165,47 @@ JNIEXPORT jfloat JNICALL FN(getGain)(JNIEnv*, jobject, jint ch) {
     return e ? e->gain(ch) : 0.f;
 }
 
+JNIEXPORT void JNICALL FN(selectPattern)(JNIEnv*, jobject, jint rack, jint idx) {
+    if (auto* e = g.engine()) e->selectPattern(rack, idx);
+}
+JNIEXPORT jint JNICALL FN(selectedPattern)(JNIEnv*, jobject, jint rack) {
+    auto* e = g.engine();
+    return e ? e->selectedPattern(rack) : 0;
+}
+JNIEXPORT jint JNICALL FN(playingPattern)(JNIEnv*, jobject, jint rack) {
+    auto* e = g.engine();
+    return e ? e->playingPattern(rack) : 0;
+}
+JNIEXPORT void JNICALL FN(clearPattern)(JNIEnv*, jobject, jint rack) {
+    if (auto* e = g.engine()) e->clearPattern(rack);
+}
+JNIEXPORT void JNICALL FN(copyPattern)(JNIEnv*, jobject, jint rack, jint dst) {
+    if (auto* e = g.engine()) e->copyPattern(rack, dst);
+}
+JNIEXPORT void JNICALL FN(setMute)(JNIEnv*, jobject, jint ch, jboolean on) {
+    if (auto* e = g.engine()) e->setMute(ch, on);
+}
+JNIEXPORT void JNICALL FN(setSolo)(JNIEnv*, jobject, jint ch, jboolean on) {
+    if (auto* e = g.engine()) e->setSolo(ch, on);
+}
+JNIEXPORT void JNICALL FN(setPcfSend)(JNIEnv*, jobject, jint ch, jboolean on) {
+    if (auto* e = g.engine()) e->setPcfSend(ch, on);
+}
+JNIEXPORT jboolean JNICALL FN(getMute)(JNIEnv*, jobject, jint ch) {
+    auto* e = g.engine();
+    return e ? e->mute(ch) : false;
+}
+JNIEXPORT jboolean JNICALL FN(getSolo)(JNIEnv*, jobject, jint ch) {
+    auto* e = g.engine();
+    return e ? e->solo(ch) : false;
+}
+JNIEXPORT jboolean JNICALL FN(getPcfSend)(JNIEnv*, jobject, jint ch) {
+    auto* e = g.engine();
+    return e ? e->pcfSend(ch) : false;
+}
+JNIEXPORT jfloat JNICALL FN(getDrumParam)(JNIEnv*, jobject, jint machine, jint voice, jint id) {
+    auto* e = g.engine();
+    return e ? e->drumParam(machine, voice, id) : 0.f;
+}
+
 }  // extern "C"

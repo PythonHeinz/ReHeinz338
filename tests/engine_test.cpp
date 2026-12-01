@@ -182,6 +182,49 @@ int main(int argc, char** argv) {
         std::printf("   Echo bei Sample %d (erwartet 6000)\n", echoAt);
         CHECK(echoAt >= 5990 && echoAt <= 6010, "Delay: Echo nach einem Schritt (tempo-synchron)");
     }
+    {
+        // 8) Pattern: Wechsel wirkt erst am Taktanfang; Bearbeiten betrifft nur das gewaehlte Pattern
+        rh::Engine e(sr);
+        e.setPlaying(true);
+        std::vector<float> buf(512);
+        for (int n = 0; n < 3; ++n) e.render(buf.data(), 256);  // wenige Samples: Schritt 0 aktiv
+        e.selectPattern(rh::RACK_909, 5);
+        CHECK(e.selectedPattern(rh::RACK_909) == 5 && e.playingPattern(rh::RACK_909) == 0, "Pattern-Wahl wartet auf den Taktanfang");
+        e.setDrumStep(1, rh::D_BD, 3, true);  // geht in Pattern 5
+        e.selectPattern(rh::RACK_909, 0);
+        CHECK(!e.drumStep(1, rh::D_BD, 3), "Bearbeitung von Pattern 5 aendert Pattern 0 nicht");
+        e.selectPattern(rh::RACK_909, 5);
+        for (int n = 0; n < sr * 3 / 256; ++n) e.render(buf.data(), 256);  // ueber den Taktanfang hinaus
+        CHECK(e.playingPattern(rh::RACK_909) == 5, "Pattern wechselt nach dem Taktende");
+        e.copyPattern(rh::RACK_909, 9);
+        e.selectPattern(rh::RACK_909, 9);
+        CHECK(e.drumStep(1, rh::D_BD, 3), "Pattern kopieren");
+        e.clearPattern(rh::RACK_909);
+        CHECK(!e.drumStep(1, rh::D_BD, 3), "Pattern loeschen");
+    }
+    {
+        // 9) Mute / Solo / PCF-Send
+        auto rmsOf = [&](auto setup) {
+            rh::Engine e(sr);
+            e.fx().set(rh::FX_COMP_ON, 0);
+            setup(e);
+            e.setPlaying(true);
+            std::vector<float> b(size_t(sr) * 2 * 2);
+            for (size_t i = 0; i < b.size(); i += 512) e.render(&b[i], 256);
+            float p; double r; bool f; stats(b, p, r, f);
+            return r;
+        };
+        const double all = rmsOf([](rh::Engine&) {});
+        const double muted = rmsOf([](rh::Engine& e) { for (int c = 0; c < 4; ++c) e.setMute(c, true); });
+        const double solo = rmsOf([](rh::Engine& e) { e.setSolo(rh::CH_909, true); });
+        std::printf("   rms alle=%.4f stumm=%.4f solo909=%.4f\n", all, muted, solo);
+        CHECK(muted < 1e-6, "Alle Kanaele stumm = Stille");
+        CHECK(solo > 1e-4 && solo < all, "Solo: nur ein Kanal hoerbar");
+        const double pcfAll = rmsOf([](rh::Engine& e) { e.fx().set(rh::FX_PCF_ON, 1); e.fx().set(rh::FX_PCF_FREQ, 0.f); e.fx().set(rh::FX_PCF_MIX, 1.f); });
+        const double pcfNone = rmsOf([](rh::Engine& e) { e.fx().set(rh::FX_PCF_ON, 1); e.fx().set(rh::FX_PCF_FREQ, 0.f); e.fx().set(rh::FX_PCF_MIX, 1.f); for (int c = 0; c < 4; ++c) e.setPcfSend(c, false); });
+        std::printf("   rms pcf alle=%.4f pcf keiner=%.4f ohne=%.4f\n", pcfAll, pcfNone, all);
+        CHECK(pcfAll < all * 0.9 && std::fabs(pcfNone - all) < all * 0.01, "PCF-Send: ohne Send bleibt der Kanal unberuehrt");
+    }
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;
 }

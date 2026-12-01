@@ -33,6 +33,20 @@ object Native {
     external fun setPcfStep(step: Int, v: Float)
     external fun getPcfStep(step: Int): Float
     external fun meter(ch: Int): Float
+
+    /** rack: 0 = 303 A, 1 = 303 B, 2 = 808, 3 = 909; Pattern-Index = Bank * 8 + Nr (0..31) */
+    external fun selectPattern(rack: Int, idx: Int)
+    external fun selectedPattern(rack: Int): Int
+    external fun playingPattern(rack: Int): Int
+    external fun clearPattern(rack: Int)
+    external fun copyPattern(rack: Int, dst: Int)
+    external fun setMute(ch: Int, on: Boolean)
+    external fun setSolo(ch: Int, on: Boolean)
+    external fun setPcfSend(ch: Int, on: Boolean)
+    external fun getMute(ch: Int): Boolean
+    external fun getSolo(ch: Int): Boolean
+    external fun getPcfSend(ch: Int): Boolean
+    external fun getDrumParam(machine: Int, voice: Int, id: Int): Float
     external fun getGain(ch: Int): Float
 }
 

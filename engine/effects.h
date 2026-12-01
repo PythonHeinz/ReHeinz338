@@ -26,7 +26,7 @@ public:
         dr_.assign(delayLen_, 0.f);
         const float def[FX_COUNT] = {
             0.f, 0.5f, 0.4f, 0.5f, 0.6f,      // PCF aus
-            0.f, 0.3f, 0.6f, 0.5f,            // Distortion aus
+            0.f, 0.55f, 0.7f, 0.7f,           // Distortion aus
             0.f, 0.5f, 0.35f, 0.25f,          // Delay aus
             1.f, 0.55f, 0.35f, 0.3f,          // Kompressor an, mild
             0.85f};
@@ -51,7 +51,8 @@ public:
     float meterL() const { return meterL_.load(std::memory_order_relaxed); }
     float meterR() const { return meterR_.load(std::memory_order_relaxed); }
 
-    void process(float& l, float& r) {
+    // PCF: wird vom Engine nur mit den Kanaelen gespeist, deren PCF-Send an ist
+    void pcf(float& l, float& r) {
         // ---- PCF: Tiefpass, Grenzfrequenz folgt dem Schrittmuster ----
         if (get(FX_PCF_ON) > 0.5f) {
             const float sv = pcf_[step_ & 15].load(std::memory_order_relaxed);
@@ -65,13 +66,17 @@ public:
             l = l + (svf(l, a1, a2, a3, ic1_[0], ic2_[0]) - l) * mix;
             r = r + (svf(r, a1, a2, a3, ic1_[1], ic2_[1]) - r) * mix;
         }
+    }
+
+    void process(float& l, float& r) {
         // ---- Distortion ----
         if (get(FX_DIST_ON) > 0.5f) {
-            const float drive = 1.f + get(FX_DIST_DRIVE) * 14.f;
+            const float dv = get(FX_DIST_DRIVE);
+            const float drive = 1.f + dv * dv * 45.f;
             const float mix = get(FX_DIST_MIX);
             const float tone = 0.05f + get(FX_DIST_TONE) * 0.6f;
-            const float dl = fastTanh(l * drive) / std::sqrt(drive * 0.35f + 1.f);
-            const float dr = fastTanh(r * drive) / std::sqrt(drive * 0.35f + 1.f);
+            const float dl = fastTanh(l * drive) / std::sqrt(drive * 0.12f + 1.f);
+            const float dr = fastTanh(r * drive) / std::sqrt(drive * 0.12f + 1.f);
             toneL_ += tone * (dl - toneL_);
             toneR_ += tone * (dr - toneR_);
             l = l + (toneL_ - l) * mix;
