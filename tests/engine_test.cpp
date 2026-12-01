@@ -130,8 +130,11 @@ int main(int argc, char** argv) {
     }
     {
         // 6) Jede Drum-Stimme: klingt, endlich, klingt aus
+        for (int k = 0; k < 2; ++k)
         for (int v = 0; v < rh::D_COUNT; ++v) {
-            rh::Drum808 d;
+            if (k == 1 && v == rh::D_CB) continue;  // 909-Kit ohne Cowbell
+            rh::Drum808 d8; rh::Drum909 d9;
+            struct W { rh::Drum808& a; rh::Drum909& b; int k; void init(int s){ if(k)b.init(s); else a.init(s);} void trigger(int v,float x){ if(k)b.trigger(v,x); else a.trigger(v,x);} float process(){ return k? b.process(): a.process(); } } d{d8,d9,k};
             d.init(sr);
             d.trigger(v, 1.f);
             double early = 0, late = 0;
@@ -142,10 +145,42 @@ int main(int argc, char** argv) {
                 if (i < sr / 4) early += double(x) * x;
                 if (i > sr * 2) late += double(x) * x;
             }
-            char m[64];
-            std::snprintf(m, sizeof m, "Drum %d: klingt, endlich, klingt aus", v);
+            char m[80];
+            std::snprintf(m, sizeof m, "Drum %d (Kit %d): klingt, endlich, klingt aus", v, k);
             CHECK(fin && early > 1e-4 && late < early * 0.01, m);
         }
+    }
+    {
+        // 7) Effekte: jeder einzeln aktiv - endlich, begrenzt; Delay erzeugt Echo nach der eingestellten Zeit
+        for (int fxOn : {rh::FX_PCF_ON, rh::FX_DIST_ON, rh::FX_DLY_ON, rh::FX_COMP_ON}) {
+            rh::Engine e(sr);
+            e.fx().set(rh::FX_PCF_ON, 0); e.fx().set(rh::FX_DIST_ON, 0); e.fx().set(rh::FX_DLY_ON, 0); e.fx().set(rh::FX_COMP_ON, 0);
+            e.fx().set(fxOn, 1);
+            e.fx().set(rh::FX_DIST_DRIVE, 1.f); e.fx().set(rh::FX_PCF_RESO, 1.f); e.fx().set(rh::FX_DLY_FB, 1.f);
+            e.setPlaying(true);
+            std::vector<float> buf(size_t(sr) * 6 * 2);
+            for (size_t i = 0; i < buf.size(); i += 512) e.render(&buf[i], int(std::min<size_t>(256, (buf.size() - i) / 2)));
+            float peak; double rms; bool fin;
+            stats(buf, peak, rms, fin);
+            char m[80];
+            std::snprintf(m, sizeof m, "Effekt %d extrem eingestellt: endlich, Spitze %.2f <= 1, nicht stumm", fxOn, peak);
+            CHECK(fin && peak <= 1.0f && rms > 0.01, m);
+        }
+        rh::EffectsRack fx;
+        fx.init(sr);
+        fx.set(rh::FX_COMP_ON, 0);
+        fx.set(rh::FX_DLY_ON, 1); fx.set(rh::FX_DLY_MIX, 1.f); fx.set(rh::FX_DLY_FB, 0.f);
+        fx.set(rh::FX_DLY_TIME, 0.2f);  // Index 1 = 1 Schritt
+        fx.set(rh::FX_MASTER, 0.5f);
+        fx.setTempo(120);
+        int echoAt = -1;
+        for (int i = 0; i < 20000; ++i) {
+            float l = i == 0 ? 0.5f : 0.f, r = l;
+            fx.process(l, r);
+            if (i > 100 && std::fabs(l) > 0.05f && echoAt < 0) echoAt = i;
+        }
+        std::printf("   Echo bei Sample %d (erwartet 6000)\n", echoAt);
+        CHECK(echoAt >= 5990 && echoAt <= 6010, "Delay: Echo nach einem Schritt (tempo-synchron)");
     }
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;

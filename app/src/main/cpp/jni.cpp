@@ -121,25 +121,48 @@ JNIEXPORT void JNICALL FN(previewBass)(JNIEnv*, jobject, jint bass, jint note) {
     if (auto* e = g.engine()) e->previewBass(bass, note);
 }
 
-JNIEXPORT void JNICALL FN(setDrumStep)(JNIEnv*, jobject, jint voice, jint step, jboolean on) {
-    if (auto* e = g.engine()) e->setDrumStep(voice, step, on);
+JNIEXPORT void JNICALL FN(setDrumStep)(JNIEnv*, jobject, jint machine, jint voice, jint step, jboolean on) {
+    if (auto* e = g.engine()) e->setDrumStep(machine, voice, step, on);
 }
-JNIEXPORT jboolean JNICALL FN(getDrumStep)(JNIEnv*, jobject, jint voice, jint step) {
+JNIEXPORT jboolean JNICALL FN(getDrumStep)(JNIEnv*, jobject, jint machine, jint voice, jint step) {
     auto* e = g.engine();
-    return e ? e->drumStep(voice, step) : false;
+    return e ? e->drumStep(machine, voice, step) : false;
 }
-JNIEXPORT void JNICALL FN(setDrumAccent)(JNIEnv*, jobject, jint step, jboolean on) {
-    if (auto* e = g.engine()) e->setDrumAccent(step, on);
+JNIEXPORT void JNICALL FN(setDrumAccent)(JNIEnv*, jobject, jint machine, jint step, jboolean on) {
+    if (auto* e = g.engine()) e->setDrumAccent(machine, step, on);
 }
-JNIEXPORT jboolean JNICALL FN(getDrumAccent)(JNIEnv*, jobject, jint step) {
+JNIEXPORT jboolean JNICALL FN(getDrumAccent)(JNIEnv*, jobject, jint machine, jint step) {
     auto* e = g.engine();
-    return e ? e->drumAccentStep(step) : false;
+    return e ? e->drumAccentStep(machine, step) : false;
 }
-JNIEXPORT void JNICALL FN(setDrumParam)(JNIEnv*, jobject, jint voice, jint id, jfloat v) {
-    if (auto* e = g.engine()) e->drums().setParam(voice, id, v);
+JNIEXPORT void JNICALL FN(setDrumParam)(JNIEnv*, jobject, jint machine, jint voice, jint id, jfloat v) {
+    if (auto* e = g.engine()) e->setDrumParam(machine, voice, id, v);
 }
-JNIEXPORT void JNICALL FN(previewDrum)(JNIEnv*, jobject, jint voice) {
-    if (auto* e = g.engine()) e->previewDrum(voice);
+JNIEXPORT void JNICALL FN(previewDrum)(JNIEnv*, jobject, jint machine, jint voice) {
+    if (auto* e = g.engine()) e->previewDrum(machine, voice);
+}
+
+JNIEXPORT void JNICALL FN(setFx)(JNIEnv*, jobject, jint id, jfloat v) {
+    if (auto* e = g.engine()) e->fx().set(id, v);
+}
+JNIEXPORT jfloat JNICALL FN(getFx)(JNIEnv*, jobject, jint id) {
+    auto* e = g.engine();
+    return e ? e->fx().get(id) : 0.f;
+}
+JNIEXPORT void JNICALL FN(setPcfStep)(JNIEnv*, jobject, jint step, jfloat v) {
+    if (auto* e = g.engine()) e->fx().setPcfStep(step, v);
+}
+JNIEXPORT jfloat JNICALL FN(getPcfStep)(JNIEnv*, jobject, jint step) {
+    auto* e = g.engine();
+    return e ? e->fx().pcfStep(step) : 0.f;
+}
+JNIEXPORT jfloat JNICALL FN(meter)(JNIEnv*, jobject, jint ch) {
+    auto* e = g.engine();
+    return e ? (ch == 0 ? e->fx().meterL() : e->fx().meterR()) : 0.f;
+}
+JNIEXPORT jfloat JNICALL FN(getGain)(JNIEnv*, jobject, jint ch) {
+    auto* e = g.engine();
+    return e ? e->gain(ch) : 0.f;
 }
 
 }  // extern "C"

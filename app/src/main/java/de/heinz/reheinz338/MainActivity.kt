@@ -75,8 +75,8 @@ private fun TestUi() {
     var shuffle by remember { mutableFloatStateOf(0f) }
     var step by remember { mutableIntStateOf(-1) }
     val bass = remember { List(2) { b -> mutableStateListOf<Int>().apply { addAll(List(16) { Native.getBassStep(b, it) }) } } }
-    val drums = remember { List(11) { v -> mutableStateListOf<Boolean>().apply { addAll(List(16) { Native.getDrumStep(v, it) }) } } }
-    val accent = remember { mutableStateListOf<Boolean>().apply { addAll(List(16) { Native.getDrumAccent(it) }) } }
+    val drums = remember { List(2) { m -> List(11) { v -> mutableStateListOf<Boolean>().apply { addAll(List(16) { Native.getDrumStep(m, v, it) }) } } } }
+    val accent = remember { List(2) { m -> mutableStateListOf<Boolean>().apply { addAll(List(16) { Native.getDrumAccent(m, it) }) } } }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -89,7 +89,7 @@ private fun TestUi() {
         Modifier.fillMaxWidth().background(Bg).verticalScroll(rememberScrollState()).padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("ReHeinz338 - Etappe 1 (Testoberflaeche)", color = Amber, fontSize = 16.sp)
+        Text("ReHeinz338 - Etappe 2 (Testoberflaeche)", color = Amber, fontSize = 16.sp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(onClick = {
                 playing = !playing
@@ -102,14 +102,18 @@ private fun TestUi() {
         LabeledSlider("Shuffle", shuffle, 0f, 1f) { shuffle = it; Native.setShuffle(it) }
 
         for (b in 0..1) BassPanel(b, if (b == 0) "303 A" else "303 B", bass[b], step)
-        DrumPanel(drums, accent, step)
+        DrumPanel(0, "808 Drums", drums[0], accent[0], step)
+        DrumPanel(1, "909 Drums", drums[1], accent[1], step)
+        FxPanel()
 
         UpdatePanel()
 
         Panel("Mixer") {
-            LabeledSlider("Bass A", 0.8f, 0f, 1f) { Native.setGain(0, it) }
-            LabeledSlider("Bass B", 0.8f, 0f, 1f) { Native.setGain(1, it) }
-            LabeledSlider("Drums", 0.8f, 0f, 1f) { Native.setGain(2, it) }
+            LabeledSlider("Bass A", Native.getGain(0), 0f, 1f) { Native.setGain(0, it) }
+            LabeledSlider("Bass B", Native.getGain(1), 0f, 1f) { Native.setGain(1, it) }
+            LabeledSlider("808", Native.getGain(2), 0f, 1f) { Native.setGain(2, it) }
+            LabeledSlider("909", Native.getGain(3), 0f, 1f) { Native.setGain(3, it) }
+            LabeledSlider("Master", Native.getFx(Fx.MASTER), 0f, 1f) { Native.setFx(Fx.MASTER, it) }
         }
     }
 }
@@ -185,16 +189,16 @@ private fun BassPanel(b: Int, title: String, steps: MutableList<Int>, playStep: 
 }
 
 @Composable
-private fun DrumPanel(drums: List<MutableList<Boolean>>, accent: MutableList<Boolean>, playStep: Int) {
-    Panel("808 Drums") {
+private fun DrumPanel(machine: Int, title: String, drums: List<MutableList<Boolean>>, accent: MutableList<Boolean>, playStep: Int) {
+    Panel(title) {
         for (v in 0 until 11) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(DRUM_NAMES[v], color = Txt, fontSize = 11.sp, modifier = Modifier.width(26.dp).clickable { Native.previewDrum(v) })
+                Text(DRUM_NAMES[v], color = Txt, fontSize = 11.sp, modifier = Modifier.width(26.dp).clickable { Native.previewDrum(machine, v) })
                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
                     for (s in 0 until 16) {
                         StepCell(drums[v][s], playStep == s, false, "", Modifier.weight(1f)) {
                             drums[v][s] = !drums[v][s]
-                            Native.setDrumStep(v, s, drums[v][s])
+                            Native.setDrumStep(machine, v, s, drums[v][s])
                         }
                     }
                 }
@@ -206,7 +210,7 @@ private fun DrumPanel(drums: List<MutableList<Boolean>>, accent: MutableList<Boo
                 for (s in 0 until 16) {
                     StepCell(accent[s], playStep == s, false, "", Modifier.weight(1f)) {
                         accent[s] = !accent[s]
-                        Native.setDrumAccent(s, accent[s])
+                        Native.setDrumAccent(machine, s, accent[s])
                     }
                 }
             }
@@ -245,5 +249,38 @@ private fun UpdatePanel() {
             }
         }) { Text("Nach Update suchen", fontSize = 12.sp) }
         Text("Netzwerk wird nur bei diesem Knopf genutzt.", color = Dim, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun FxToggle(label: String, id: Int) {
+    var on by remember { mutableStateOf(Native.getFx(id) > 0.5f) }
+    Button(onClick = { on = !on; Native.setFx(id, if (on) 1f else 0f) }) { Text("$label ${if (on) "an" else "aus"}", fontSize = 11.sp) }
+}
+
+@Composable
+private fun FxPanel() {
+    Panel("Effekte") {
+        Text("PCF (Filter folgt dem Muster)", color = Amber, fontSize = 11.sp)
+        FxToggle("PCF", Fx.PCF_ON)
+        LabeledSlider("Freq", Native.getFx(Fx.PCF_FREQ), 0f, 1f) { Native.setFx(Fx.PCF_FREQ, it) }
+        LabeledSlider("Reso", Native.getFx(Fx.PCF_RESO), 0f, 1f) { Native.setFx(Fx.PCF_RESO, it) }
+        LabeledSlider("Tiefe", Native.getFx(Fx.PCF_DEPTH), 0f, 1f) { Native.setFx(Fx.PCF_DEPTH, it) }
+        LabeledSlider("Mix", Native.getFx(Fx.PCF_MIX), 0f, 1f) { Native.setFx(Fx.PCF_MIX, it) }
+        Text("Distortion", color = Amber, fontSize = 11.sp)
+        FxToggle("Dist", Fx.DIST_ON)
+        LabeledSlider("Drive", Native.getFx(Fx.DIST_DRIVE), 0f, 1f) { Native.setFx(Fx.DIST_DRIVE, it) }
+        LabeledSlider("Ton", Native.getFx(Fx.DIST_TONE), 0f, 1f) { Native.setFx(Fx.DIST_TONE, it) }
+        LabeledSlider("Mix", Native.getFx(Fx.DIST_MIX), 0f, 1f) { Native.setFx(Fx.DIST_MIX, it) }
+        Text("Delay (tempo-synchron)", color = Amber, fontSize = 11.sp)
+        FxToggle("Delay", Fx.DLY_ON)
+        LabeledSlider("Zeit", Native.getFx(Fx.DLY_TIME), 0f, 1f) { Native.setFx(Fx.DLY_TIME, it) }
+        LabeledSlider("Feedb.", Native.getFx(Fx.DLY_FB), 0f, 1f) { Native.setFx(Fx.DLY_FB, it) }
+        LabeledSlider("Mix", Native.getFx(Fx.DLY_MIX), 0f, 1f) { Native.setFx(Fx.DLY_MIX, it) }
+        Text("Kompressor", color = Amber, fontSize = 11.sp)
+        FxToggle("Comp", Fx.COMP_ON)
+        LabeledSlider("Schwelle", Native.getFx(Fx.COMP_THR), 0f, 1f) { Native.setFx(Fx.COMP_THR, it) }
+        LabeledSlider("Ratio", Native.getFx(Fx.COMP_RATIO), 0f, 1f) { Native.setFx(Fx.COMP_RATIO, it) }
+        LabeledSlider("Makeup", Native.getFx(Fx.COMP_MAKEUP), 0f, 1f) { Native.setFx(Fx.COMP_MAKEUP, it) }
     }
 }

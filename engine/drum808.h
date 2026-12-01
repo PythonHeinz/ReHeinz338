@@ -22,7 +22,7 @@ public:
         hpCy_.highpass(sr_, 7000.f, 0.7f);
         hpOh_.highpass(sr_, 7000.f, 0.7f);
         hpCh_.highpass(sr_, 8000.f, 0.7f);
-        hpSd_.highpass(sr_, 1800.f, 0.7f);
+        hpSd_.highpass(sr_, 1500.f, 0.7f);
         bpCp_.bandpass(sr_, 1100.f, 1.2f);
         bpCb_.bandpass(sr_, 700.f, 2.0f);
     }
@@ -61,27 +61,29 @@ public:
             float s = 0.f;
             switch (v) {
                 case D_BD: {
-                    const float base = 38.f + tune * 40.f;
-                    const float f = base + 110.f * env2_[v] * env2_[v];
-                    env2_[v] *= decayCoef(sr_, 0.035f);
+                    // Sub-Sinus mit schnellem Pitch-Abfall, laengerer Ausklang, kaum Rauschen
+                    const float base = 40.f + tune * 30.f;
+                    const float f = base + 95.f * env2_[v] * env2_[v];
+                    env2_[v] *= decayCoef(sr_, 0.03f);
                     ph_[v] += f / sr_;
                     if (ph_[v] >= 1.f) ph_[v] -= 1.f;
-                    env_[v] *= decayCoef(sr_, 0.12f + dec * 0.9f);
+                    env_[v] *= decayCoef(sr_, 0.22f + dec * 0.9f);
                     s = std::sin(2.f * kPi * ph_[v]) * env_[v];
-                    s += noise * 0.08f * env2_[v];
-                    s = fastTanh(s * 1.6f);
+                    s += noise * 0.03f * env2_[v];
+                    s = fastTanh(s * 1.25f) * 1.3f;
                     break;
                 }
                 case D_SD: {
-                    const float f = 150.f + tune * 70.f;
+                    // Zwei Toene (Koerper) plus gefiltertes Rauschen (Snappy)
+                    const float f = 165.f + tune * 60.f;
                     ph_[v] += f / sr_;
-                    ph2_[v] += f * 1.85f / sr_;
+                    ph2_[v] += f * 1.8f / sr_;
                     if (ph_[v] >= 1.f) ph_[v] -= 1.f;
                     if (ph2_[v] >= 1.f) ph2_[v] -= 1.f;
-                    env_[v] *= decayCoef(sr_, 0.07f + dec * 0.1f);
-                    env2_[v] *= decayCoef(sr_, 0.08f + dec * 0.25f);  // Snappy
-                    const float body = (std::sin(2.f * kPi * ph_[v]) + 0.6f * std::sin(2.f * kPi * ph2_[v])) * env_[v];
-                    s = body * 0.7f + hpSd_.process(noise) * env2_[v] * 0.9f;
+                    env_[v] *= decayCoef(sr_, 0.06f + dec * 0.1f);
+                    env2_[v] *= decayCoef(sr_, 0.1f + dec * 0.22f);  // Snappy
+                    const float body = (std::sin(2.f * kPi * ph_[v]) + 0.5f * std::sin(2.f * kPi * ph2_[v])) * env_[v];
+                    s = body * 0.8f + hpSd_.process(noise) * env2_[v] * 1.2f;
                     break;
                 }
                 case D_LT:

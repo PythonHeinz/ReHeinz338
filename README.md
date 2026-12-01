@@ -15,8 +15,8 @@ Datei oeffnen, einmalig "Unbekannte Apps installieren" erlauben. Gebaut wird die
 - `tests/engine_test.cpp` Host-Tests (Timing, Klang endlich/nicht stumm, Shuffle, Stopp)
 
 ## Etappen
-1. Projekt, Engine, 303 x2 + 808, Testoberflaeche (**dieser Stand**)
-2. 909-Drums, Effekte (PCF, Delay, Distortion, Compressor), komplette Hardware-Oberflaeche, Hochformat
+1. Projekt, Engine, 303 x2 + 808, Testoberflaeche (fertig)
+2. 909-Drums, Effekte (PCF, Delay, Distortion, Compressor) (**Engine fertig**), komplette Hardware-Oberflaeche, Hochformat (offen)
 3. WAV-Export in den Musikordner (fuer heinzPAD), Feinschliff
 
 ## Host-Tests

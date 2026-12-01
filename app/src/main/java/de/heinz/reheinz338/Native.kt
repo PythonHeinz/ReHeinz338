@@ -20,12 +20,20 @@ object Native {
     external fun getBassParam(bass: Int, id: Int): Float
     external fun previewBass(bass: Int, note: Int)
 
-    external fun setDrumStep(voice: Int, step: Int, on: Boolean)
-    external fun getDrumStep(voice: Int, step: Int): Boolean
-    external fun setDrumAccent(step: Int, on: Boolean)
-    external fun getDrumAccent(step: Int): Boolean
-    external fun setDrumParam(voice: Int, id: Int, v: Float)
-    external fun previewDrum(voice: Int)
+    /** machine: 0 = 808, 1 = 909 */
+    external fun setDrumStep(machine: Int, voice: Int, step: Int, on: Boolean)
+    external fun getDrumStep(machine: Int, voice: Int, step: Int): Boolean
+    external fun setDrumAccent(machine: Int, step: Int, on: Boolean)
+    external fun getDrumAccent(machine: Int, step: Int): Boolean
+    external fun setDrumParam(machine: Int, voice: Int, id: Int, v: Float)
+    external fun previewDrum(machine: Int, voice: Int)
+
+    external fun setFx(id: Int, v: Float)
+    external fun getFx(id: Int): Float
+    external fun setPcfStep(step: Int, v: Float)
+    external fun getPcfStep(step: Int): Float
+    external fun meter(ch: Int): Float
+    external fun getGain(ch: Int): Float
 }
 
 /** 303-Schritt: Bit0 Gate, Bit1 Accent, Bit2 Slide, Bit8-14 MIDI-Note (wie packStep in engine.h). */
@@ -41,3 +49,12 @@ data class BassStep(val gate: Boolean, val accent: Boolean, val slide: Boolean, 
 val DRUM_NAMES = listOf("BD", "SD", "LT", "MT", "HT", "RS", "CP", "CB", "CY", "OH", "CH")
 val NOTE_NAMES = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 fun noteName(n: Int) = NOTE_NAMES[n % 12] + (n / 12 - 1)
+
+/** Reihenfolge wie enum FxParam in effects.h */
+object Fx {
+    const val PCF_ON = 0; const val PCF_FREQ = 1; const val PCF_RESO = 2; const val PCF_DEPTH = 3; const val PCF_MIX = 4
+    const val DIST_ON = 5; const val DIST_DRIVE = 6; const val DIST_TONE = 7; const val DIST_MIX = 8
+    const val DLY_ON = 9; const val DLY_TIME = 10; const val DLY_FB = 11; const val DLY_MIX = 12
+    const val COMP_ON = 13; const val COMP_THR = 14; const val COMP_RATIO = 15; const val COMP_MAKEUP = 16
+    const val MASTER = 17
+}
