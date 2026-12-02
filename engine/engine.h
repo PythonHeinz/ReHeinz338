@@ -89,6 +89,7 @@ public:
     }
     float pan(int ch) const { return pan_[ch & 3].load(); }
     void setDelaySend(int ch, float v) { if (ch >= 0 && ch < CH_COUNT) delaySend_[ch].store(std::min(1.f, std::max(0.f, v))); }
+    float fxLevel(int i) const { return fxLvl_[i & 3].load(std::memory_order_relaxed); }
     float delaySend(int ch) const { return delaySend_[ch & 3].load(); }
     void setMute(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) mute_[ch].store(on); }
     void setSolo(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) solo_[ch].store(on); }
@@ -253,15 +254,16 @@ public:
             bool anySolo = false;
             for (int k = 0; k < CH_COUNT; ++k) anySolo = anySolo || solo_[k].load(std::memory_order_relaxed);
             float l = 0.f, r = 0.f, dlyL = 0.f, dlyR = 0.f;
+            float fxIn[4] = {0.f, 0.f, 0.f, 0.f};   // Ausgangspegel je Effekt (PCF, DIST, COMP, DELAY)
             for (int k = 0; k < CH_COUNT; ++k) {
                 const bool audible = anySolo ? solo_[k].load(std::memory_order_relaxed) : !mute_[k].load(std::memory_order_relaxed);
                 if (!audible) continue;
                 const float x = c[k] * gain_[k].load(std::memory_order_relaxed);
                 float xl = x * panL_[k].load(std::memory_order_relaxed);
                 float xr = x * panR_[k].load(std::memory_order_relaxed);
-                if (pcfSend_[k].load(std::memory_order_relaxed)) fx_.pcf(k, xl, xr);
-                if (distSend_[k].load(std::memory_order_relaxed)) fx_.dist(k, xl, xr);
-                if (compSend_[k].load(std::memory_order_relaxed)) fx_.comp(k, xl, xr);
+                if (pcfSend_[k].load(std::memory_order_relaxed)) { fx_.pcf(k, xl, xr); fxIn[0] = std::max(fxIn[0], std::max(std::fabs(xl), std::fabs(xr))); }
+                if (distSend_[k].load(std::memory_order_relaxed)) { fx_.dist(k, xl, xr); fxIn[1] = std::max(fxIn[1], std::max(std::fabs(xl), std::fabs(xr))); }
+                if (compSend_[k].load(std::memory_order_relaxed)) { fx_.comp(k, xl, xr); fxIn[2] = std::max(fxIn[2], std::max(std::fabs(xl), std::fabs(xr))); }
                 l += xl;
                 r += xr;
                 const float ds = delaySend_[k].load(std::memory_order_relaxed);
@@ -270,6 +272,8 @@ public:
             }
             float el, er;
             fx_.delay(dlyL, dlyR, el, er);
+            fxIn[3] = std::max(std::fabs(el), std::fabs(er));
+            for (int j = 0; j < 4; ++j) { fxPk_[j] = std::max(fxIn[j], fxPk_[j] * 0.9997f); fxLvl_[j].store(fxPk_[j], std::memory_order_relaxed); }
             l += el;
             r += er;
             fx_.master(l, r);
@@ -448,6 +452,8 @@ private:
     DrumPattern pat_[2][kPatterns];
     std::atomic<uint8_t> song_[kSongBars][RACK_COUNT];
     std::atomic<int> selPat_[RACK_COUNT], playPat_[RACK_COUNT], stepLen_[RACK_COUNT], curRack_[RACK_COUNT];
+    float fxPk_[4] = {0.f, 0.f, 0.f, 0.f};
+    std::atomic<float> fxLvl_[4] = {};
     std::atomic<bool> mute_[RACK_COUNT], solo_[RACK_COUNT], pcfSend_[RACK_COUNT], distSend_[RACK_COUNT], compSend_[RACK_COUNT];
     std::atomic<float> delaySend_[RACK_COUNT], gain_[RACK_COUNT], pan_[RACK_COUNT], panL_[RACK_COUNT], panR_[RACK_COUNT];
     std::atomic<float> chMeter_[CH_COUNT];

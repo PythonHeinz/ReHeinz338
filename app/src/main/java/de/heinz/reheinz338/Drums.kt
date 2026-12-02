@@ -227,15 +227,18 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
     RackFrame(st, rack, portrait, z, HW.T.rackNames[rack], if (machine == 0) HW.C.steelFrame else HW.C.drum2Head) {
         // Aussen: Chassis. Innen: Potifeld (scrollt, schrumpft zuerst) und darunter feste, nie beschnittene Step-Leiste.
         Column(Modifier.weight(1f).fillMaxWidth().background(HW.C.chassisBg)) {
-            Column(Modifier.weight(1f, fill = false).fillMaxWidth().zoneBg(z).verticalScroll(rememberScrollState()).padding(bottom = 4.dp)) {
-                if (machine == 0) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { Drum1Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth()) }
-                        val labels = HW.T.drum1Cols.drop(1) + HW.T.drum1Cols[0]
-                        RotarySelector(labels, if (sel == 0) 11 else sel - 1, z) { i -> sel = if (i == 11) 0 else i + 1; val v = D1_COLS[sel].voice; if (v >= 0) Native.previewDrum(0, v) }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().zoneBg(z)) {
+                val h = maxHeight
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = h), verticalArrangement = Arrangement.Center) {
+                    if (machine == 0) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { Drum1Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth()) }
+                            val labels = HW.T.drum1Cols.drop(1) + HW.T.drum1Cols[0]
+                            RotarySelector(labels, if (sel == 0) 11 else sel - 1, z) { i -> sel = if (i == 11) 0 else i + 1; val v = D1_COLS[sel].voice; if (v >= 0) Native.previewDrum(0, v) }
+                        }
+                    } else {
+                        Drum2Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth())
                     }
-                } else {
-                    Drum2Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth())
                 }
             }
             Column(Modifier.fillMaxWidth().well().padding(2.dp)) {

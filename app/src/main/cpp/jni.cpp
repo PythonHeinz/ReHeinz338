@@ -161,6 +161,10 @@ JNIEXPORT jfloat JNICALL FN(meter)(JNIEnv*, jobject, jint ch) {
     auto* e = g.engine();
     return e ? (ch == 0 ? e->fx().meterL() : e->fx().meterR()) : 0.f;
 }
+JNIEXPORT jfloat JNICALL FN(fxLevel)(JNIEnv*, jobject, jint i) {
+    auto* e = g.engine();
+    return e ? e->fxLevel(i) : 0.f;
+}
 JNIEXPORT jfloat JNICALL FN(getGain)(JNIEnv*, jobject, jint ch) {
     auto* e = g.engine();
     return e ? e->gain(ch) : 0.f;

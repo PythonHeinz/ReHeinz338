@@ -33,6 +33,7 @@ object Native {
     external fun setPcfStep(step: Int, v: Float)
     external fun getPcfStep(step: Int): Float
     external fun meter(ch: Int): Float
+    external fun fxLevel(i: Int): Float
 
     /** rack: 0 = 303 A, 1 = 303 B, 2 = 808, 3 = 909; Pattern-Index = Bank * 8 + Nr (0..31) */
     external fun selectPattern(rack: Int, idx: Int)

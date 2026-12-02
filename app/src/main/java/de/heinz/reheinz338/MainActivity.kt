@@ -84,6 +84,7 @@ private fun ReHeinzApp() {
             st.meterL = Native.meter(0)
             st.meterR = Native.meter(1)
             for (c in 0 until 4) st.chLevel[c] = Native.channelLevel(c)
+            for (i in 0 until 4) st.fxLvl[i] = Native.fxLevel(i)
             st.gr = Native.gainReduction()
             if (st.songMode) st.bar = Native.songBar()   // im Pattern-Modus bleibt die Taktanzeige stehen
             delay(30)
@@ -216,7 +217,7 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
                 TBtns(st, z, h, false, onExport)
                 mid()
                 Spacer(Modifier.weight(1f))
-                MiniStereoLeds(st.meterL, st.meterR, Modifier.width(22.dp).height(30.dp))
+                MiniStereoLeds(st.meterL, st.meterR, Modifier.width(30.dp).height(36.dp))
                 Knob(HW.T.vol, Native.getFx(Fx.MASTER), 0.85f, knob, z) { Native.setFx(Fx.MASTER, it) }
                 Btn(HW.T.wall, st.wall, z, Modifier.width(58.dp), HW.C.ledAmber, h) { onToggleWall() }
                 Btn(HW.T.update, false, z, Modifier.width(38.dp), h = h) { onUpdate() }

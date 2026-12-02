@@ -28,6 +28,7 @@ class Studio {
     var step by mutableIntStateOf(-1)
     val rackStep = mutableStateListOf(-1, -1, -1, -1)
     val chLevel = mutableStateListOf(0f, 0f, 0f, 0f)
+    val fxLvl = mutableStateListOf(0f, 0f, 0f, 0f)   // Pegel nach PCF, DIST, COMP, DELAY
     var playing by mutableStateOf(false)
     var bpm by mutableFloatStateOf(124f)
     var shuffle by mutableFloatStateOf(0f)
@@ -125,7 +126,7 @@ fun MixStrip(st: Studio, ch: Int, portrait: Boolean, modifier: Modifier) {
     val dist = Native.getDistSend(ch)
     val comp = Native.getCompSend(ch)
     Column(modifier.zoneBg(z), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        TitleBar(HW.T.mix, HW.C.mixTitle, trailing = { LevelChain(st.chLevel[ch]) })
+        TitleBar(HW.T.mix, HW.C.mixTitle, trailing = { LevelChain(st.chLevel[ch]) }, leading = { PowerKey(mute) { Native.setMute(ch, !mute); st.bump() } })
         Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Fader(HW.T.mix, Native.getGain(ch), 0.8f, z, Modifier.height(d.fader)) { Native.setGain(ch, it) }
@@ -136,7 +137,6 @@ fun MixStrip(st: Studio, ch: Int, portrait: Boolean, modifier: Modifier) {
             }
             Silk(z)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Btn(HW.T.mute, mute, z, Modifier.weight(1f), HW.C.ledRed, d.keyH) { Native.setMute(ch, !mute); st.bump() }
                 Btn(HW.T.solo, solo, z, Modifier.weight(1f), HW.C.ledGreen, d.keyH) { Native.setSolo(ch, !solo); st.bump() }
             }
             val sends = listOf(
@@ -310,11 +310,11 @@ fun RackRail(st: Studio, modifier: Modifier) {
 
 /** Gemeinsame Kopfzeile aller FX-Blocks: Titelbalken (mit LED), optional Ein/Aus. */
 @Composable
-private fun FxPanel(title: String, color: Color, powerId: Int?, rev: Int = 0, content: @Composable ColumnScope.() -> Unit) {
+private fun FxPanel(title: String, color: Color, powerId: Int?, rev: Int = 0, lvl: Float? = null, content: @Composable ColumnScope.() -> Unit) {
     val z = HW.Fx
     var on by remember(rev) { mutableStateOf(powerId == null || Native.getFx(powerId) > 0.5f) }
     Column(Modifier.fillMaxWidth().zoneBg(z), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        TitleBar(title, color, leading = if (powerId == null) null else ({ PowerKey(on) { on = !on; Native.setFx(powerId, if (on) 1f else 0f) } }))
+        TitleBar(title, color, trailing = if (lvl == null) null else ({ LevelChain(if (on) lvl else 0f) }), leading = if (powerId == null) null else ({ PowerKey(on) { on = !on; Native.setFx(powerId, if (on) 1f else 0f) } }))
         Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             content()
         }
@@ -327,9 +327,9 @@ fun FxMaster(st: Studio, d: Dim) {
     val z = HW.Fx
     FxPanel(HW.T.master, HW.C.masterTitle, null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            Meter(st.meterL, st.meterR, Modifier.width(30.dp).height(d.knob + 10.dp))
-            StereoLedChain(st.meterL, st.meterR, z)
-            Knob(HW.T.vol, Native.getFx(Fx.MASTER), 0.85f, d.knob, z) { Native.setFx(Fx.MASTER, it) }
+            VLedChain(st.meterL, z, true)
+            Fader(HW.T.vol, Native.getFx(Fx.MASTER), 0.85f, z, Modifier.height(d.fader * 1.1f)) { Native.setFx(Fx.MASTER, it) }
+            VLedChain(st.meterR, z, false)
         }
         val cOn = Native.getFx(Fx.COMP_ON) > 0.5f
         Btn(HW.T.comp, cOn, z, Modifier.width(64.dp), HW.C.ledGreen, 22.dp) { Native.setFx(Fx.COMP_ON, if (cOn) 0f else 1f); st.bump() }
@@ -337,16 +337,16 @@ fun FxMaster(st: Studio, d: Dim) {
 }
 
 @Composable
-fun FxPcf(d: Dim) {
+fun FxPcf(st: Studio, d: Dim) {
     val z = HW.Fx
-    FxPanel(HW.T.pcf, HW.C.fxTitle, Fx.PCF_ON) {
+    FxPanel(HW.T.pcf, HW.C.fxTitle, Fx.PCF_ON, lvl = st.fxLvl[0]) {
         var pat by remember { mutableIntStateOf(Native.getPcfPattern()) }
         var lp by remember { mutableStateOf(Native.getFx(Fx.PCF_MODE) < 0.5f) }
         HRow(3.dp) {
             Btn("-", false, z, Modifier.width(22.dp), h = d.keyH) { pat = (pat + 23) % 24; Native.setPcfPattern(pat) }
             SevenSeg("%02d".format(pat + 1), d.seg)
             Btn("+", false, z, Modifier.width(22.dp), h = d.keyH) { pat = (pat + 1) % 24; Native.setPcfPattern(pat) }
-            Rocker(HW.T.lp, HW.T.bp, !lp, z, Modifier.weight(1f), d.keyH) { lp = !lp; Native.setFx(Fx.PCF_MODE, if (lp) 0f else 1f) }
+            RockerV(HW.T.bp, HW.T.lp, lp, z, Modifier.width(34.dp), d.keyH * 2) { lp = !lp; Native.setFx(Fx.PCF_MODE, if (lp) 0f else 1f) }
         }
         val ids = intArrayOf(Fx.PCF_FREQ, Fx.PCF_RESO, Fx.PCF_DEPTH, Fx.PCF_MIX)
         val defs = floatArrayOf(0.5f, 0.4f, 0.5f, 0.6f)
@@ -362,9 +362,9 @@ fun FxPcf(d: Dim) {
 }
 
 @Composable
-fun FxDelay(d: Dim) {
+fun FxDelay(st: Studio, d: Dim) {
     val z = HW.Fx
-    FxPanel(HW.T.delay, HW.C.fxTitle, Fx.DLY_ON) {
+    FxPanel(HW.T.delay, HW.C.fxTitle, Fx.DLY_ON, lvl = st.fxLvl[3]) {
         var n by remember { mutableIntStateOf(Native.delaySteps()) }
         var trip by remember { mutableStateOf(Native.getFx(Fx.DLY_MODE) > 0.5f) }
         fun setSteps(v: Int) { n = v.coerceIn(1, 16); Native.setFx(Fx.DLY_TIME, (n - 1) / 15f) }
@@ -373,7 +373,7 @@ fun FxDelay(d: Dim) {
             SevenSeg("%02d".format(n), d.seg)
             Btn("+", false, z, Modifier.width(22.dp), h = d.keyH) { setSteps(n + 1) }
             Label(HW.T.steps, z.label)
-            Rocker(HW.T.eighth, HW.T.triplet, trip, z, Modifier.weight(1f), d.keyH) { trip = !trip; Native.setFx(Fx.DLY_MODE, if (trip) 1f else 0f) }
+            RockerV("3", "\u266A", !trip, z, Modifier.width(34.dp), d.keyH * 2) { trip = !trip; Native.setFx(Fx.DLY_MODE, if (trip) 1f else 0f) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Knob(HW.T.dpan, Native.getFx(Fx.DLY_PAN), 0.5f, d.knob, z) { Native.setFx(Fx.DLY_PAN, it) }
@@ -384,9 +384,9 @@ fun FxDelay(d: Dim) {
 }
 
 @Composable
-fun FxDist(d: Dim) {
+fun FxDist(st: Studio, d: Dim) {
     val z = HW.Fx
-    FxPanel(HW.T.dist, HW.C.fxTitle, Fx.DIST_ON) {
+    FxPanel(HW.T.dist, HW.C.fxTitle, Fx.DIST_ON, lvl = st.fxLvl[1]) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Knob(HW.T.amount, Native.getFx(Fx.DIST_DRIVE), 0.55f, d.knob, z) { Native.setFx(Fx.DIST_DRIVE, it) }
             Knob(HW.T.shape, Native.getFx(Fx.DIST_SHAPE), 0.3f, d.knob, z) { Native.setFx(Fx.DIST_SHAPE, it) }
@@ -398,7 +398,7 @@ fun FxDist(d: Dim) {
 @Composable
 fun FxComp(st: Studio, d: Dim) {
     val z = HW.Fx
-    FxPanel(HW.T.comp, HW.C.fxTitle, Fx.COMP_ON, st.rev) {
+    FxPanel(HW.T.comp, HW.C.fxTitle, Fx.COMP_ON, st.rev, st.fxLvl[2]) {
         Label(HW.T.grLabel, z.label)
         GrChain(st.gr, Modifier.fillMaxWidth().height(12.dp))
         GrScale(z)
@@ -415,7 +415,7 @@ fun FxComp(st: Studio, d: Dim) {
 fun FxTower(st: Studio, portrait: Boolean) {
     val d = fxDim(portrait)
     Column(Modifier.fillMaxWidth().background(HW.C.steelFrame).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        FxMaster(st, d); FxPcf(d); FxDelay(d); FxDist(d); FxComp(st, d)
+        FxMaster(st, d); FxPcf(st, d); FxDelay(st, d); FxDist(st, d); FxComp(st, d)
     }
 }
 
@@ -424,13 +424,13 @@ fun FxTower(st: Studio, portrait: Boolean) {
 fun FxColumns(st: Studio, d: Dim, modifier: Modifier) {
     Row(modifier.background(HW.C.steelFrame), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FxMaster(st, d); FxDelay(d)
+            FxMaster(st, d); FxDelay(st, d)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FxPcf(d)
+            FxPcf(st, d)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FxDist(d); FxComp(st, d)
+            FxDist(st, d); FxComp(st, d)
         }
     }
 }

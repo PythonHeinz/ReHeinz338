@@ -296,3 +296,33 @@ fun PowerKey(on: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick)
     )
 }
+
+/** Senkrechte 5-teilige Pegelkette (CLIP oben bis -36 unten), optional mit Beschriftung links. */
+@Composable
+fun VLedChain(level: Float, zone: Zone, labels: Boolean) {
+    val th = listOf(0.0158f, 0.063f, 0.25f, 0.5f, 0.98f)
+    val names = listOf("-36", "-24", "-12", "-6", "CLIP")
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        for (i in th.indices.reversed()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (labels) Box(Modifier.width(18.dp), contentAlignment = Alignment.CenterEnd) { Label(names[i], zone.label, 5.5f, Modifier.wrapContentWidth(unbounded = true)) }
+            Box(Modifier.size(14.dp, 7.dp).background(if (level >= th[i]) (if (i == 4) HW.C.ledRed else if (i == 3) HW.C.ledAmber else HW.C.ledGreen) else HW.C.ledOffDark, RoundedCornerShape(1.dp)))
+        }
+    }
+}
+
+/** Senkrechte zweistufige Wippe: oben/unten. bottom = unterer Zustand aktiv. */
+@Composable
+fun RockerV(topText: String, bottomText: String, bottom: Boolean, zone: Zone, modifier: Modifier = Modifier, h: Dp = HW.S.keyHeight, onToggle: () -> Unit) {
+    Column(modifier.height(h).background(HW.C.shaft, RoundedCornerShape(3.dp)).padding(HW.G.buttonInsetPadding.dp).clickable(onClick = onToggle)) {
+        for (side in 0..1) {
+            val active = (side == 1) == bottom
+            val shape = if (side == 0) RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp) else RoundedCornerShape(bottomStart = 2.dp, bottomEnd = 2.dp)
+            Box(
+                Modifier.weight(1f).fillMaxWidth().background(HW.keyBrush(zone, active), shape).border(HW.G.bevelWidthDp.dp, if (active) HW.C.bevelShadow else HW.C.bevelLight, shape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (side == 0) topText else bottomText, color = zone.keyText, fontSize = (HW.S.key * HW.G.fontScale).sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
