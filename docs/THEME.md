@@ -1,6 +1,6 @@
 # HardwareTheme.kt – Konstanten (alle Werte werden dort geändert)
 
-## G – Geometrie und Skalierung
+## G – Geometrie, Skalierung, Plastik
 
 | Konstante | Wert | Wirkung |
 |---|---|---|
@@ -16,18 +16,29 @@
 | wallMixDp | 100f | Breite des MIX-Streifens in der Wand |
 | wallFxDp | 150f | Breite des FX-Blocks in der Wand |
 | wallKnobDp | 20f | Mini-Regler in der Wand |
+| titleInsetDp | 14f | Einzug der Titelbalken (Schrauben) |
 | railWidthDp | 84f | Rack-Leiste im FOKUS Querformat |
+| silkscreenTextSize | 8.5f | Siebdruck-Beschriftung (sp) |
+| silkLetterSpacing | 0.5f | Sperrung der Beschriftung (sp) |
+| silkLineDp | 0.8f | Siebdruck-Trennlinien |
+| buttonInsetPadding | 2f | Rand zwischen Taster und dunklem Schacht (dp) |
+| ledDotSize | 3.5f | Status-LED-Punkt im Taster (dp) |
+| wellEdgeDp | 1f | Kante der eingelassenen Wannen (dp) |
+| screwDp | 5.2f | Durchmesser der Schlitzschrauben (dp) |
+| grainStepDp | 3f | Abstand der Buerstenstruktur (dp) |
+| knobGloss | 0.35f | Anteil Weiss im Metallglanz der Regler |
+| knobShadowDx | 2f | Schlagschatten Regler (dp) |
 
-## S – Schriftgrößen (sp) und Maße (dp)
+## S – Schrift (sp) und Maße (dp)
 
 | Konstante | Wert |
 |---|---|
-| label | 8          // Reglerbeschriftung |
-| labelBig | 10 |
-| title | 10         // Titelbalken |
-| key | 9            // Tastertext |
+| label | 8 |
+| labelBig | 10f |
+| title | 10 |
+| key | 9 |
 | keySmall | 8 |
-| note | 8           // Notenname auf Schritt-Taster |
+| note | 8 |
 | knobLandscape | G.knobDiameterDp.dp |
 | knobPortrait | 46.dp |
 | ledSeg | 22.dp |
@@ -46,71 +57,82 @@
 
 ## C – Farben
 
-| Name | Wert |
+| Name | Wert (RRGGBB, Alpha) |
 |---|---|
-| woodBase | #5C3824 (Alpha FF) |
-| woodShadow | #2E180C (Alpha FF) |
-| woodGrainLight | #6A412B (Alpha FF) |
-| woodGrainDark | #4B2C1B (Alpha FF) |
-| steelFrame | #23272C (Alpha FF) |
-| steelLight | #6E757E (Alpha FF) |
-| steelShadow | #0E1012 (Alpha FF) |
-| appBackground | #15110E (Alpha FF) |
-| patternTitle | #8E2F3A (Alpha FF) |
-| mixTitle | #6E8A3A (Alpha FF) |
-| fxTitle | #2E6A8A (Alpha FF) |
-| masterTitle | #8A7A2C (Alpha FF) |
-| drum2Head | #C85A2A (Alpha FF) |
-| titleText | #F2EEE4 (Alpha FF) |
-| ledOn | #FF2A1A (Alpha FF) |
-| ledGlow | #FF2A1A (Alpha 55) |
-| ledOff | #3A0F0A (Alpha FF) |
-| ledWell | #120505 (Alpha FF) |
-| ledGreen | #58D26B (Alpha FF) |
-| ledAmber | #FFB020 (Alpha FF) |
-| ledRed | #FF3B2A (Alpha FF) |
-| ledOffDark | #3A2A24 (Alpha FF) |
-| playGreen | #68A838 (Alpha FF) |
-| recRed | #D82828 (Alpha FF) |
-| keyLight | #D2D6DC (Alpha FF) |
-| keyDark | #A9AEB5 (Alpha FF) |
-| keyActive | #D86038 (Alpha FF) |
-| keyBorder | #3A3F45 (Alpha FF) |
-| pianoWell | #1C1F24 (Alpha FF) |
-| pianoWhite | #EAECEF (Alpha FF) |
-| pianoBlack | #181A1E (Alpha FF) |
-| pianoActive | #FFB020 (Alpha FF) |
-| d1PadOff | #3A3C41 (Alpha FF) |
-| d2Pad | #C2BCB0 (Alpha FF) |
-| d2PadLed | #D83228 (Alpha FF) |
-| bassPadOff | #9EA4AB (Alpha FF) |
-| bassPadOn | #FFB020 (Alpha FF) |
-| bassPadPlay | #FF3B2A (Alpha FF) |
-| selection | #1B1D20 (Alpha FF) |
-| knobSilverTop | #B8BFC6 (Alpha FF) |
-| knobSilverBottom | #7C838A (Alpha FF) |
-| knobDarkTop | #3C424A (Alpha FF) |
-| knobDarkBottom | #2C3036 (Alpha FF) |
-| knobRedTop | #E04A3C (Alpha FF) |
-| knobRedBottom | #C83228 (Alpha FF) |
-| knobBlackTop | #3A3A3C (Alpha FF) |
-| knobBlackBottom | #151516 (Alpha FF) |
-| knobPointer | #FFFFFF (Alpha FF) |
-| knobPointerUnder | #000000 (Alpha 99) |
-| knobShadow | #000000 (Alpha 66) |
-| faderSlot | #14181C (Alpha FF) |
-| faderCap | #C9CED4 (Alpha FF) |
-| faderCapLine | #30353B (Alpha FF) |
-| meterBg | #100D0B (Alpha FF) |
-| meterGreen | #58D26B (Alpha FF) |
-| meterYellow | #E0B828 (Alpha FF) |
-| meterRed | #FF3B2A (Alpha FF) |
-| pcfBar | #FFB020 (Alpha FF) |
-| pcfBarBg | #2B2F35 (Alpha FF) |
-| scrim | #000000 (Alpha AA) |
-| dialogText | #E8E4DA (Alpha FF) |
+| woodBase | #5C3824 (A FF) |
+| woodShadow | #2E180C (A FF) |
+| woodGrainLight | #6A412B (A FF) |
+| woodGrainDark | #4B2C1B (A FF) |
+| steelFrame | #23272C (A FF) |
+| steelLight | #6E757E (A FF) |
+| steelShadow | #0E1012 (A FF) |
+| appBackground | #15110E (A FF) |
+| patternTitle | #8E2F3A (A FF) |
+| mixTitle | #6E8A3A (A FF) |
+| fxTitle | #2E6A8A (A FF) |
+| masterTitle | #8A7A2C (A FF) |
+| drum2Head | #C85A2A (A FF) |
+| titleText | #F2EEE4 (A FF) |
+| ledOn | #FF2A1A (A FF) |
+| ledGlow | #FF2A1A (A 55) |
+| ledOff | #3A0F0A (A FF) |
+| ledWell | #120505 (A FF) |
+| ledGreen | #58D26B (A FF) |
+| ledAmber | #FFB020 (A FF) |
+| ledRed | #FF3B2A (A FF) |
+| ledOffDark | #3A2A24 (A FF) |
+| playGreen | #68A838 (A FF) |
+| recRed | #D82828 (A FF) |
+| keyLight | #D2D6DC (A FF) |
+| keyDark | #A9AEB5 (A FF) |
+| keyActive | #D86038 (A FF) |
+| keyBorder | #3A3F45 (A FF) |
+| pianoWell | #1C1F24 (A FF) |
+| pianoWhite | #EAECEF (A FF) |
+| pianoBlack | #181A1E (A FF) |
+| pianoActive | #FFB020 (A FF) |
+| d1PadOff | #3A3C41 (A FF) |
+| d2Pad | #C2BCB0 (A FF) |
+| d2PadLed | #D83228 (A FF) |
+| d2PadOn | #FFB347 (A FF) |
+| padLed | #FFF4D0 (A FF) |
+| bassPadOff | #9EA4AB (A FF) |
+| bassPadOn | #FFB020 (A FF) |
+| bassPadPlay | #FF3B2A (A FF) |
+| selection | #1B1D20 (A FF) |
+| knobSilverTop | #B8BFC6 (A FF) |
+| knobSilverBottom | #7C838A (A FF) |
+| knobDarkTop | #3C424A (A FF) |
+| knobDarkBottom | #2C3036 (A FF) |
+| knobRedTop | #E04A3C (A FF) |
+| knobRedBottom | #C83228 (A FF) |
+| knobBlackTop | #3A3A3C (A FF) |
+| knobBlackBottom | #151516 (A FF) |
+| knobPointer | #FFFFFF (A FF) |
+| knobPointerUnder | #000000 (A 99) |
+| knobShadow | #000000 (A 66) |
+| faderSlot | #14181C (A FF) |
+| faderCap | #C9CED4 (A FF) |
+| faderCapLine | #30353B (A FF) |
+| meterBg | #100D0B (A FF) |
+| meterGreen | #58D26B (A FF) |
+| meterYellow | #E0B828 (A FF) |
+| meterRed | #FF3B2A (A FF) |
+| pcfBar | #FFB020 (A FF) |
+| pcfBarBg | #2B2F35 (A FF) |
+| bevelLight | #FFFFFF (A 55) |
+| bevelShadow | #000000 (A CC) |
+| shaft | #14161A (A FF) |
+| wellFill | #1A1C20 (A FF) |
+| grainLight | #FFFFFF (A 0E) |
+| grainDark | #000000 (A 2A) |
+| screwTop | #B8BDC3 (A FF) |
+| screwBottom | #6A7078 (A FF) |
+| screwSlot | #22262A (A FF) |
+| scrim | #000000 (A AA) |
+| dialogText | #E8E4DA (A FF) |
 
-## Zonen (Fläche oben/unten, Beschriftung, Skala, Reglerstil)
+## Zonen
 
 | Zone | oben | unten | Beschriftung | Skala | Regler |
 |---|---|---|---|---|---|
