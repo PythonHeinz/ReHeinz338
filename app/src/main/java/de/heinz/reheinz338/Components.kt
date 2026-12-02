@@ -129,13 +129,13 @@ fun Label(text: String, color: Color, size: Float = HW.G.silkscreenTextSize, mod
 
 /** Titelbalken (PATTERN, MIX, PCF ...) mit optionaler Status-LED rechts. */
 @Composable
-fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boolean? = null, inset: Dp = HW.G.titleInsetDp.dp, trailing: (@Composable RowScope.() -> Unit)? = null, leading: (@Composable RowScope.() -> Unit)? = null) {
+fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boolean? = null, inset: Dp = HW.G.titleInsetDp.dp, textSize: Float = HW.S.title.toFloat(), trailing: (@Composable RowScope.() -> Unit)? = null, leading: (@Composable RowScope.() -> Unit)? = null) {
     Row(
         modifier.fillMaxWidth().height(HW.S.titleBar).background(color).padding(start = inset, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (leading != null) { leading(); androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp)) }
-        Text(text, color = HW.C.titleText, fontSize = (HW.S.title * HW.G.fontScale).sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(text, color = HW.C.titleText, fontSize = (textSize * HW.G.fontScale).sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
         if (trailing != null) trailing()
         if (led != null) StatusWindow(led)
     }
@@ -381,7 +381,7 @@ fun Piano(baseNote: Int, whites: Int, lit: Int, litColor: Color, modifier: Modif
                 val h = size.height.toFloat()
                 var hit = -1
                 for (i in 0 until whites) {
-                    if (hasBlackAfter(i, whites) && kotlin.math.abs(o.x - (i + 1) * w) <= w * 0.24f && o.y in h * 0.62f * 0.12f..h * 0.62f * 0.96f) { hit = whiteNote(i) + 1; break }
+                    if (hasBlackAfter(i, whites) && kotlin.math.abs(o.x - (i + 1) * w) <= w * 0.24f && o.y in h * 0.55f * 0.12f..h * 0.55f * 0.96f) { hit = whiteNote(i) + 1; break }
                 }
                 if (hit < 0) for (i in 0 until whites) {
                     if (kotlin.math.abs(o.x - (i + 0.5f) * w) <= w * 0.24f && o.y >= h * 0.58f) { hit = whiteNote(i); break }
@@ -395,22 +395,25 @@ fun Piano(baseNote: Int, whites: Int, lit: Int, litColor: Color, modifier: Modif
         val cr = HW.G.pianoKeyCornerDp.dp.toPx()
         val stemW = HW.G.pianoStemWidthDp.dp.toPx()
         fun key(x: Float, kw: Float, kh: Float, base: Color, on: Boolean, stemColor: Color, black: Boolean = false) {
-            val col = if (on) androidx.compose.ui.graphics.lerp(base, litColor, if (black) 0.5f else 0.4f) else base
+            val col = if (on && black) androidx.compose.ui.graphics.lerp(base, litColor, 0.5f) else base
             val p = androidx.compose.ui.graphics.Path().apply {
                 addRoundRect(androidx.compose.ui.geometry.RoundRect(x, 0f, x + kw, kh, CornerRadius(0f), CornerRadius(0f), CornerRadius(cr), CornerRadius(cr)))
             }
             drawPath(p, col)
+            // weisse Taste: nur der sichtbare Teil unterhalb der schwarzen Tasten wird getoent
+            if (on && !black) drawRect(androidx.compose.ui.graphics.lerp(base, litColor, 0.4f), Offset(x, kh * 0.55f), Size(kw, kh * 0.45f - cr))
             val cx = x + kw / 2f
-            val ly = if (black) kh * 0.22f else kh * 0.62f
+            val ly = if (black) kh * 0.2f else kh * 0.62f
             drawCircle(if (on) litColor else HW.C.ledOffDark, 2.6.dp.toPx(), Offset(cx, ly))
             drawCircle(HW.C.knobSilverBottom, 2.6.dp.toPx(), Offset(cx, ly), style = Stroke(1f))
-            val sy = if (black) kh * 0.40f else kh * 0.70f
-            val sh = if (black) kh * 0.42f else kh * 0.24f
-            drawRect(Brush.horizontalGradient(listOf(HW.C.knobSilverBottom, HW.C.knobSilverTop, HW.C.knobSilverBottom), cx - stemW / 2f, cx + stemW / 2f), Offset(cx - stemW / 2f, sy), Size(stemW, sh))
+            val sy = if (black) kh * 0.42f else kh * 0.70f
+            val sh = if (black) kh * 0.30f else kh * 0.24f
+            val sw = if (black) stemW * 1.8f else stemW
+            drawRect(Brush.horizontalGradient(listOf(HW.C.knobSilverBottom, HW.C.knobSilverTop, HW.C.knobSilverBottom), cx - sw / 2f, cx + sw / 2f), Offset(cx - sw / 2f, sy), Size(sw, sh))
         }
         for (i in 0 until whites) key(i * w + 1f, w - 2f, h, HW.C.pianoWhite, whiteNote(i) == lit, HW.C.knobSilverTop)
         for (i in 0 until whites) if (hasBlackAfter(i, whites))
-            key((i + 1) * w - w * 0.3f, w * 0.6f, h * 0.62f, HW.C.pianoBlack, whiteNote(i) + 1 == lit, HW.C.knobSilverTop, true)
+            key((i + 1) * w - w * 0.3f, w * 0.6f, h * 0.55f, HW.C.pianoBlack, whiteNote(i) + 1 == lit, HW.C.knobSilverTop, true)
     }
 }
 

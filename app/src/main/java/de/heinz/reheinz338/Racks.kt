@@ -77,7 +77,7 @@ fun PatternColumn(st: Studio, rack: Int, portrait: Boolean, modifier: Modifier) 
     val bank = sel / 8
     val len = Native.stepLen(rack)
     Column(modifier.zoneBg(z), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        TitleBar(HW.T.pattern, HW.C.patternTitle, inset = 6.dp, leading = { PowerKey(!Native.getMute(rack)) { Native.setMute(rack, !Native.getMute(rack)); st.bump() } })
+        TitleBar(HW.T.pattern, HW.C.patternTitle, inset = 4.dp, textSize = 8.5f, leading = { PowerKey(!Native.getMute(rack), 22.dp) { Native.setMute(rack, !Native.getMute(rack)); st.bump() } })
         Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             HRow(4.dp) {
                 SevenSeg("${"ABCD"[bank]}${sel % 8 + 1}", d.seg)
@@ -241,22 +241,12 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
                 }
             }
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Spacer(Modifier.weight(1f))
-                    Column(Modifier.width(100.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) { Label("\u266A", z.label, 9f); Led(oct != 0, HW.C.ledAmber) }
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Btn(HW.T.down, oct < 0, z, Modifier.weight(1f), HW.C.ledAmber, d.keyH) { setOct(if (oct < 0) 0 else -1) }
-                            Btn(HW.T.up, oct > 0, z, Modifier.weight(1f), HW.C.ledAmber, d.keyH) { setOct(if (oct > 0) 0 else 1) }
-                        }
-                    }
-                    Column(Modifier.width(124.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Btn(HW.T.rest, !cur.gate, z, Modifier.fillMaxWidth(), HW.C.ledRed, d.keyH) { put(cur.copy(gate = false)); next() }
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Btn(HW.T.accent, cur.accent, z, Modifier.weight(1f), HW.C.ledRed, d.keyH) { put(cur.copy(accent = !cur.accent)) }
-                            Btn(HW.T.slide, cur.slide, z, Modifier.weight(1f), HW.C.ledGreen, d.keyH) { put(cur.copy(slide = !cur.slide)) }
-                        }
-                    }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Btn(HW.T.down, oct < 0, z, Modifier.weight(1f), HW.C.ledAmber, d.keyH, textSize = 7f) { setOct(if (oct < 0) 0 else -1) }
+                    Btn(HW.T.up, oct > 0, z, Modifier.weight(1f), HW.C.ledAmber, d.keyH, textSize = 7f) { setOct(if (oct > 0) 0 else 1) }
+                    Btn(HW.T.rest, !cur.gate, z, Modifier.weight(1f), HW.C.ledRed, d.keyH, textSize = 7f) { put(cur.copy(gate = false)); next() }
+                    Btn(HW.T.accent, cur.accent, z, Modifier.weight(1.2f), HW.C.ledRed, d.keyH, textSize = 7f) { put(cur.copy(accent = !cur.accent)) }
+                    Btn(HW.T.slide, cur.slide, z, Modifier.weight(1f), HW.C.ledGreen, d.keyH, textSize = 7f) { put(cur.copy(slide = !cur.slide)) }
                 }
                 Piano(base, 8, if (cur.gate) cur.note - 12 * octOf(cur.note) else -1, if (cur.accent) HW.C.ledRed else HW.C.ledAmber,
                     Modifier.fillMaxWidth().weight(1f).heightIn(min = 56.dp)) { n ->
@@ -288,7 +278,7 @@ fun BassKnobs(b: Int, knob: Dp, z: Zone) {
     val defs = floatArrayOf(0.5f, 0.35f, 0.6f, 0.6f, 0.4f, 0.7f)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         for (i in 0 until 6) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Knob(HW.T.bassKnobs[i], Native.getBassParam(b, ids[i]), defs[i], knob, z, labelSize = if (i == 3) 6.8f else HW.G.silkscreenTextSize) { Native.setBassParam(b, ids[i], it) }
+            Knob(HW.T.bassKnobs[i], Native.getBassParam(b, ids[i]), defs[i], knob, z, labelSize = 6.9f) { Native.setBassParam(b, ids[i], it) }
         }
     }
 }

@@ -227,19 +227,23 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
     RackFrame(st, rack, portrait, z, HW.T.rackNames[rack], if (machine == 0) HW.C.steelFrame else HW.C.drum2Head) {
         // Aussen: Chassis. Innen: Potifeld (scrollt, schrumpft zuerst) und darunter feste, nie beschnittene Step-Leiste.
         Column(Modifier.weight(1f).fillMaxWidth().background(HW.C.chassisBg)) {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().zoneBg(z)) {
-                val h = maxHeight
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = h), verticalArrangement = if (portrait) Arrangement.Top else Arrangement.Center) {
-                    if (machine == 0) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { Drum1Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth()) }
-                            val labels = HW.T.drum1Cols.drop(1) + HW.T.drum1Cols[0]
-                            RotarySelector(labels, if (sel == 0) 11 else sel - 1, z) { i -> sel = if (i == 11) 0 else i + 1; val v = D1_COLS[sel].voice; if (v >= 0) Native.previewDrum(0, v) }
-                        }
-                    } else {
-                        Drum2Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth())
+            val fields: @Composable () -> Unit = {
+                if (machine == 0) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { Drum1Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth()) }
+                        val labels = HW.T.drum1Cols.drop(1) + HW.T.drum1Cols[0]
+                        RotarySelector(labels, if (sel == 0) 11 else sel - 1, z) { i -> sel = if (i == 11) 0 else i + 1; val v = D1_COLS[sel].voice; if (v >= 0) Native.previewDrum(0, v) }
                     }
+                } else {
+                    Drum2Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth())
                 }
+            }
+            if (machine == 1 && portrait) {
+                // DRUM 2 hoch: Felder oben, Step-Leiste direkt darunter, Rest ist Chassis
+                Column(Modifier.weight(1f, fill = false).fillMaxWidth().zoneBg(z).verticalScroll(rememberScrollState()).padding(bottom = 4.dp)) { fields() }
+            } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().zoneBg(z)) {
+                val h = maxHeight
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = h), verticalArrangement = if (portrait) Arrangement.Top else Arrangement.Center) { fields() }
             }
             Column(Modifier.fillMaxWidth().well().padding(2.dp)) {
                 val rowMod = Modifier.fillMaxWidth().height(if (machine == 0) HW.S.pad1Height else if (portrait) HW.S.pad2Portrait else HW.S.pad2Landscape)

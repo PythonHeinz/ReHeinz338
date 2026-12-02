@@ -275,7 +275,7 @@ object HW {
         const val wallKeyTextSize = 7.5f    // Tastertext in den MIX-Streifen der Wand (sp)
         const val titleInsetDp = 14f        // Einzug der Titelbalken (Schrauben)
         const val railWidthDp = 84f         // Rack-Leiste im FOKUS Querformat
-        const val silkscreenTextSize = 8.5f // Siebdruck-Beschriftung (sp)
+        const val silkscreenTextSize = 8f // Siebdruck-Beschriftung (sp)
         const val silkLetterSpacing = 0.8f  // Sperrung der Beschriftung (sp)
         const val silkLineDp = 0.8f         // Siebdruck-Trennlinien
         const val buttonInsetPadding = 2f   // Rand zwischen Taster und dunklem Schacht (dp)

@@ -292,10 +292,10 @@ fun MiniStereoLeds(l: Float, r: Float, modifier: Modifier = Modifier) {
 
 /** Breiter, rot hinterleuchteter Power-/Bypass-Taster fuer die Titelbalken. */
 @Composable
-fun PowerKey(on: Boolean, onClick: () -> Unit) {
+fun PowerKey(on: Boolean, width: Dp = 30.dp, onClick: () -> Unit) {
     val shape = RoundedCornerShape(3.dp)
     Box(
-        Modifier.size(width = 30.dp, height = 14.dp).clip(shape)
+        Modifier.size(width = width, height = 14.dp).clip(shape)
             .then(if (on) Modifier.background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(HW.C.ledRed, HW.C.backlightPatternEdge))) else Modifier.background(HW.C.ledOffDark))
             .border(1.dp, HW.C.steelShadow, shape)
             .clickable(onClick = onClick)

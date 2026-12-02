@@ -171,8 +171,8 @@ private fun Stepper(label: String, text: String, z: Zone, onMinus: () -> Unit, o
 @Composable
 private fun RowScope.TBtns(st: Studio, z: Zone, h: Dp, wide: Boolean, onExport: () -> Unit) {
     fun m(w: Int) = if (wide) Modifier.weight(1f) else Modifier.width(w.dp)
-    TransportKey(TKind.REW, z, m(36), h) { Native.setBar(0); st.bar = 0 }
     TransportKey(TKind.PLAY, z, m(48), h) { st.playing = true; Native.setPlaying(true) }
+    TransportKey(TKind.REW, z, m(36), h) { Native.setBar(0); st.bar = 0 }
     TransportKey(TKind.STOP, z, m(36), h) { st.playing = false; Native.setPlaying(false) }
     TransportKey(TKind.FF, z, m(36), h) { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
     TransportKey(TKind.REC, z, m(36), h) { onExport() }
