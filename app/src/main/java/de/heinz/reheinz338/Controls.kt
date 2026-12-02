@@ -48,7 +48,7 @@ fun Modifier.backlight(core: Color, edge: Color): Modifier = this.drawBehind {
 fun StatusWindow(on: Boolean, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(2.dp)
     Box(
-        modifier.size(12.dp, 7.dp).clip2(shape)
+        modifier.size(12.dp, 7.dp).clip(shape)
             .then(if (on) Modifier.backlight(HW.C.backlightPatternCore, HW.C.backlightPatternEdge) else Modifier.background(HW.C.ledOffDark))
             .border(1.dp, HW.C.steelShadow, shape)
     )
