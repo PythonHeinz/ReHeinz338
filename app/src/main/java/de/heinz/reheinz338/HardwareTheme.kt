@@ -69,7 +69,7 @@ object HW {
         val bassBlackField = Color(0xFF111316)  // schwarzes Feld / Querbalken
         val pianoActive = Color(0xFFFFB020)
         // Step-Taster Drum 1 (vier Farbgruppen)
-        val d1Group = listOf(Color(0xFFC83228), Color(0xFFD86820), Color(0xFFE0B828), Color(0xFFE6E2D6))
+        val d1Group = listOf(Color(0xFFE04826), Color(0xFFEE8A1E), Color(0xFFEAD328), Color(0xFFEFEFEF))
         val d1PadOff = Color(0xFF282A2E)
         // Step-Taster Drum 2
         val d2Pad = Color(0xFFBFC3C8)
@@ -92,12 +92,15 @@ object HW {
         val knobDarkBottom = Color(0xFF2C3036)
         val knobWhiteTop = Color(0xFFF2F4F7)
         val knobWhiteBottom = Color(0xFFC8CDD3)
-        val drum1LabelBadgeBg = Color(0xFFDCD6C2)
+        val drum1LabelBadgeBg = Color(0xFFE4DFC8)
         val drum1LabelBadgeText = Color(0xFF1E2024)
         val backlightPatternCore = Color(0xFFDDF0FF)
         val backlightPatternEdge = Color(0xFF5FA0DC)
         val backlightBankCore = Color(0xFFFF9A8A)
         val backlightBankEdge = Color(0xFF8E1E1E)
+        val d2Pointer = Color(0xFFF08A24)      // oranger Zeigerstrich DRUM 2
+        val slideSwitchCapTop = Color(0xFF3C4046)
+        val slideSwitchCapBottom = Color(0xFF1C1E22)
         val slideSwitchBody = Color(0xFF22252A)
         val slideSwitchGroove = Color(0xFF555B64)
         val chassisBg = Color(0xFF1B1511)      // Fuellflaeche unter kompakten Racks
@@ -146,7 +149,7 @@ object HW {
         C.keyLight, C.keyDark, Color(0xFF1B1D20))
     val Bass = Zone(Color(0xFFD8DCE0), Color(0xFFC4C9CE), Color(0xFF1B1D20), Color(0xFF3A3F45), KnobStyle.DARK,
         Color(0xFFEEF0F2), Color(0xFFB9BEC4), Color(0xFF1B1D20))
-    val Drum1 = Zone(Color(0xFF26282C), Color(0xFF1E2024), Color(0xFFE6E2D6), Color(0xFFB8B2A2), KnobStyle.RED,
+    val Drum1 = Zone(Color(0xFF2E2A26), Color(0xFF25221E), Color(0xFFE6E2D6), Color(0xFFB8B2A2), KnobStyle.RED,
         Color(0xFF4A4D53), Color(0xFF34373C), Color(0xFFE6E2D6))
     val Drum2 = Zone(Color(0xFFCFCAC0), Color(0xFFBDB8AE), Color(0xFF2A2724), Color(0xFF4A4640), KnobStyle.BLACK,
         Color(0xFFE2DED4), Color(0xFFB0AB9F), Color(0xFF2A2724))
@@ -310,7 +313,7 @@ object HW {
         val pad2Landscape: Dp = 44.dp
         val pad2Portrait: Dp = 26.dp
         val numberStripHeight: Dp = 18.dp       // Ziffernleiste 1-16
-        val pad1Height: Dp = 52.dp
+        val pad1Height: Dp = 44.dp
         val titleBar: Dp = 14.dp
         val patternWidth: Dp = 104.dp
         val mixWidth: Dp = 100.dp

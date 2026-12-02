@@ -146,10 +146,10 @@ fun MixStrip(st: Studio, ch: Int, portrait: Boolean, modifier: Modifier) {
 /** Rack als durchgehende Frontplatte: PATTERN | Inhalt | MIX (Querformat) bzw. PATTERN und MIX oben, Inhalt darunter (Hochformat).
  *  Trennung nur ueber feine Linien, vier Schrauben in den Ecken. */
 @Composable
-fun RackFrame(st: Studio, rack: Int, portrait: Boolean, zone: Zone, name: String, nameColor: Color, titleTrailing: (@Composable RowScope.() -> Unit)? = null, chassisBelow: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun RackFrame(st: Studio, rack: Int, portrait: Boolean, zone: Zone, name: String, nameColor: Color, titleTrailing: (@Composable RowScope.() -> Unit)? = null, chassisBelow: Boolean = false, showTitle: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val body: @Composable (Modifier) -> Unit = { m ->
         Column(m.zoneBg(zone), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            TitleBar(name, nameColor, trailing = titleTrailing)
+            if (showTitle) TitleBar(name, nameColor, trailing = titleTrailing)
             Column((if (chassisBelow) Modifier else Modifier.weight(1f)).fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
             if (chassisBelow) Box(Modifier.weight(1f).fillMaxWidth().background(HW.C.chassisBg))
         }

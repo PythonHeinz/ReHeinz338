@@ -157,8 +157,8 @@ fun HFader(label: String, value: Float, def: Float, zone: Zone, modifier: Modifi
 @Composable
 fun RotarySelector(labels: List<String>, sel: Int, zone: Zone, body: Dp = HW.G.drum1SelectorDp.dp, onSelect: (Int) -> Unit) {
     val n = labels.size
-    val ring = body / 2 + 15.dp
-    val total = ring * 2 + 10.dp
+    val ring = body / 2 + 17.dp
+    val total = ring * 2 + 18.dp
     val cb by rememberUpdatedState(onSelect)
     fun idxAt(o: Offset, size: androidx.compose.ui.unit.IntSize): Int {
         val a = Math.toDegrees(atan2((o.x - size.width / 2f).toDouble(), -(o.y - size.height / 2f).toDouble()))
@@ -172,21 +172,24 @@ fun RotarySelector(labels: List<String>, sel: Int, zone: Zone, body: Dp = HW.G.d
         Canvas(Modifier.size(body + 6.dp)) {
             val c = Offset(size.width / 2f, size.height / 2f)
             val r = size.minDimension / 2f - 1f
-            drawCircle(HW.C.knobShadow.copy(alpha = 0.3f), r, Offset(c.x + 2f, c.y + 3f))
-            drawCircle(Brush.radialGradient(listOf(HW.C.knobSilverTop, HW.C.knobSilverBottom), Offset(c.x - r * 0.3f, c.y - r * 0.3f), r * 1.5f), r, c)
+            drawCircle(HW.C.knobShadow.copy(alpha = 0.55f), r, Offset(c.x + 3f, c.y + 4f))
+            drawCircle(Brush.radialGradient(listOf(HW.C.knobBlackTop, HW.C.knobBlackBottom), Offset(c.x - r * 0.3f, c.y - r * 0.3f), r * 1.5f), r, c)
             for (i in 0 until 36) {
                 val a = Math.toRadians(i * 10.0)
-                drawLine(HW.C.slideSwitchGroove.copy(alpha = 0.7f), Offset(c.x + r * 0.86f * cos(a).toFloat(), c.y + r * 0.86f * sin(a).toFloat()), Offset(c.x + r * cos(a).toFloat(), c.y + r * sin(a).toFloat()), 1.4f)
+                drawLine(Color.White.copy(alpha = 0.16f), Offset(c.x + r * 0.86f * cos(a).toFloat(), c.y + r * 0.86f * sin(a).toFloat()), Offset(c.x + r * cos(a).toFloat(), c.y + r * sin(a).toFloat()), 1.4f)
             }
             drawCircle(HW.C.steelShadow, r, c, style = Stroke(1f))
             val a = Math.toRadians(-90.0 + 360.0 * sel / n)
-            drawLine(HW.C.knobDarkBottom, Offset(c.x + r * 0.15f * cos(a).toFloat(), c.y + r * 0.15f * sin(a).toFloat()), Offset(c.x + r * 0.8f * cos(a).toFloat(), c.y + r * 0.8f * sin(a).toFloat()), r * 0.2f, StrokeCap.Round)
+            drawLine(HW.C.ledRed, Offset(c.x + r * 0.35f * cos(a).toFloat(), c.y + r * 0.15f * sin(a).toFloat()), Offset(c.x + r * 0.85f * cos(a).toFloat(), c.y + r * 0.85f * sin(a).toFloat()), r * 0.14f, StrokeCap.Round)
         }
         for (i in 0 until n) {
             val a = Math.toRadians(-90.0 + 360.0 * i / n)
             val ox = (ring.value * cos(a)).toFloat(); val oy = (ring.value * sin(a)).toFloat()
-            Text(labels[i], color = if (i == sel) HW.C.ledAmber else zone.label, fontSize = (7 * HW.G.fontScale).sp, fontWeight = if (i == sel) FontWeight.Bold else FontWeight.Normal,
-                maxLines = 1, softWrap = false, modifier = Modifier.offset((ox - 5f).dp, (oy - 4f).dp))
+            val bs = RoundedCornerShape(3.dp)
+            Box(Modifier.offset((ox - 8f).dp, (oy - 6f).dp).size(16.dp, 12.dp).background(HW.C.drum1LabelBadgeBg, bs)
+                .border(if (i == sel) 1.5.dp else 0.dp, if (i == sel) HW.C.d2Pointer else Color.Transparent, bs), contentAlignment = Alignment.Center) {
+                Text(labels[i], color = HW.C.drum1LabelBadgeText, fontSize = (6.5f * HW.G.fontScale).sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
         }
     }
 }
@@ -199,7 +202,7 @@ fun SlideSwitchV(up: Boolean, modifier: Modifier = Modifier, onToggle: () -> Uni
         drawRoundRect(HW.C.slideSwitchBody, Offset(w * 0.3f, 0f), Size(w * 0.4f, h), CornerRadius(w * 0.2f))
         val kh = h * 0.5f
         val y = if (up) 0f else h - kh
-        drawRoundRect(Brush.horizontalGradient(listOf(HW.C.knobSilverBottom, HW.C.knobSilverTop, HW.C.knobSilverBottom)), Offset(0f, y), Size(w, kh), CornerRadius(2.5f))
+        drawRoundRect(Brush.verticalGradient(listOf(HW.C.slideSwitchCapTop, HW.C.slideSwitchCapBottom), y, y + kh), Offset(0f, y), Size(w, kh), CornerRadius(2.5f))
         drawRoundRect(HW.C.steelShadow, Offset(0f, y), Size(w, kh), CornerRadius(2.5f), style = Stroke(1f))
         val n = HW.G.slideSwitchGrooves
         for (i in 0 until n) {
@@ -214,8 +217,8 @@ fun SlideSwitchV(up: Boolean, modifier: Modifier = Modifier, onToggle: () -> Uni
 fun Badge(text: String, modifier: Modifier = Modifier, selected: Boolean = false, h: Dp = 16.dp, onClick: (() -> Unit)? = null) {
     val shape = RoundedCornerShape(2.dp)
     Box(
-        modifier.padding(horizontal = 2.dp).fillMaxWidth().height(h).background(HW.C.drum1LabelBadgeBg, shape)
-            .border(if (selected) 1.5.dp else 0.dp, if (selected) HW.C.ledAmber else Color.Transparent, shape)
+        modifier.padding(horizontal = 1.dp).fillMaxWidth().height(h).background(HW.C.drum1LabelBadgeBg, shape)
+            .border(if (selected) 1.5.dp else 0.dp, if (selected) HW.C.d2Pointer else Color.Transparent, shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center
     ) {

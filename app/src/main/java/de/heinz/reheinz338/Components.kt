@@ -158,11 +158,12 @@ internal fun knobColors(s: KnobStyle): Pair<Color, Color> = when (s) {
 
 /** Drehregler: senkrecht ziehen, Doppeltipp = Grundwert. Wert 0..1. Skalenstriche und weisser Zeiger. */
 @Composable
-fun Knob(label: String, value: Float, def: Float, size: Dp, zone: Zone, style: KnobStyle = zone.knob, labelSize: Float = HW.G.silkscreenTextSize, onChange: (Float) -> Unit) {
+fun Knob(label: String, value: Float, def: Float, size: Dp, zone: Zone, style: KnobStyle = zone.knob, labelSize: Float = HW.G.silkscreenTextSize, ticks: Boolean = true, pointerColor: Color? = null, knurl: Boolean = false, labelAbove: Boolean = false, onChange: (Float) -> Unit) {
     val state = remember { mutableFloatStateOf(value) }
     LaunchedEffect(value) { state.floatValue = value }
     var v by state
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 2.dp)) {
+        if (labelAbove && label.isNotEmpty()) Label(label, zone.label, labelSize, Modifier.wrapContentWidth(unbounded = true))
         Canvas(
             Modifier.size(size + 6.dp)
                 .pointerInput(Unit) {
@@ -179,7 +180,7 @@ fun Knob(label: String, value: Float, def: Float, size: Dp, zone: Zone, style: K
             val outer = this.size.minDimension / 2f
             val r = outer * 0.78f
             // Skalenstriche
-            for (i in 0..10) {
+            if (ticks) for (i in 0..10) {
                 val a = Math.toRadians(135.0 + 270.0 * i / 10.0)
                 val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
                 drawLine(zone.tick, Offset(c.x + outer * 0.80f * ca, c.y + outer * 0.80f * sa), Offset(c.x + outer * ca, c.y + outer * sa), 2.1f, StrokeCap.Round)
@@ -190,14 +191,18 @@ fun Knob(label: String, value: Float, def: Float, size: Dp, zone: Zone, style: K
             drawCircle(HW.C.knobShadow.copy(alpha = 0.35f), r + 1.2f, Offset(c.x + dx * 0.6f, c.y + dy * 0.6f))
             val hi = lerp(top, Color.White, HW.G.knobGloss)
             drawCircle(Brush.radialGradient(listOf(hi, top, bot), Offset(c.x - r * 0.3f, c.y - r * 0.35f), r * 1.5f), r, c)
+            if (knurl) for (i in 0 until 28) {
+                val ka = Math.toRadians(i * 360.0 / 28)
+                drawLine(Color.White.copy(alpha = 0.14f), Offset(c.x + r * 0.84f * cos(ka).toFloat(), c.y + r * 0.84f * sin(ka).toFloat()), Offset(c.x + r * 0.97f * cos(ka).toFloat(), c.y + r * 0.97f * sin(ka).toFloat()), 1.2f)
+            }
             drawCircle(HW.C.steelShadow, r, c, style = Stroke(1f))
             val a = Math.toRadians(135.0 + 270.0 * v)
             val p0 = Offset(c.x + r * 0.2f * cos(a).toFloat(), c.y + r * 0.2f * sin(a).toFloat())
             val p1 = Offset(c.x + r * 0.9f * cos(a).toFloat(), c.y + r * 0.9f * sin(a).toFloat())
             drawLine(HW.C.knobPointerUnder, p0, p1, r * 0.22f, StrokeCap.Round)
-            drawLine(HW.C.knobPointer, p0, p1, r * 0.13f, StrokeCap.Round)
+            drawLine(pointerColor ?: HW.C.knobPointer, p0, p1, r * 0.13f, StrokeCap.Round)
         }
-        if (label.isNotEmpty()) Label(label, zone.label, labelSize, Modifier.wrapContentWidth(unbounded = true))
+        if (!labelAbove && label.isNotEmpty()) Label(label, zone.label, labelSize, Modifier.wrapContentWidth(unbounded = true))
     }
 }
 
@@ -271,7 +276,7 @@ fun Pad(on: Boolean, playhead: Boolean, selected: Boolean, label: String, offCol
     }
     val shape = RoundedCornerShape(3.dp)
     Box(
-        modifier.background(color, shape)
+        modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(lerp(color, Color.White, 0.22f), color, lerp(color, Color.Black, 0.18f))), shape)
             .border(if (selected) 2.dp else HW.G.bevelWidthDp.dp, if (selected) HW.C.selection else if (on) HW.C.bevelLight else HW.C.bevelShadow, shape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -281,7 +286,10 @@ fun Pad(on: Boolean, playhead: Boolean, selected: Boolean, label: String, offCol
             Box(Modifier.align(Alignment.TopCenter).padding(top = 3.dp).fillMaxWidth(ledBarFrac).height(5.dp)
                 .background(if (on) ledColor else if (playhead) HW.C.ledAmber else HW.C.ledOffDark, RoundedCornerShape(1.5.dp))
                 .border(1.dp, HW.C.steelShadow, RoundedCornerShape(1.5.dp)))
-        } else if (ledColor != null) Box(Modifier.align(Alignment.TopCenter).padding(top = 3.dp)) { Led(on || playhead, if (on) ledColor else HW.C.ledAmber, 6.dp) }
+        } else if (ledColor != null) {
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 3.dp)) { Led(on || playhead, if (on) ledColor else HW.C.ledAmber, 6.dp) }
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).fillMaxWidth(0.6f).height(1.5.dp).background(Color.Black.copy(alpha = 0.4f)))
+        }
     }
 }
 
