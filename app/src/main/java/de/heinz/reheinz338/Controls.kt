@@ -273,7 +273,7 @@ fun MiniStereoLeds(l: Float, r: Float, modifier: Modifier = Modifier) {
     Canvas(modifier.background(HW.C.meterBg, RoundedCornerShape(2.dp))) {
         val n = 8
         val segH = size.height / n
-        val th = floatArrayOf(0.02f, 0.05f, 0.1f, 0.2f, 0.35f, 0.55f, 0.8f, 0.97f)
+        val th = floatArrayOf(0.003f, 0.01f, 0.03f, 0.08f, 0.18f, 0.35f, 0.6f, 0.95f)
         for (ch in 0..1) {
             val v = if (ch == 0) l else r
             val x = size.width * (0.12f + 0.46f * ch)
@@ -299,13 +299,14 @@ fun PowerKey(on: Boolean, onClick: () -> Unit) {
 
 /** Senkrechte 5-teilige Pegelkette (CLIP oben bis -36 unten), optional mit Beschriftung links. */
 @Composable
-fun VLedChain(level: Float, zone: Zone, labels: Boolean) {
+fun VLedChain(level: Float, zone: Zone, labelSide: Int) {
     val th = listOf(0.0158f, 0.063f, 0.25f, 0.5f, 0.98f)
     val names = listOf("-36", "-24", "-12", "-6", "CLIP")
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         for (i in th.indices.reversed()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (labels) Box(Modifier.width(18.dp), contentAlignment = Alignment.CenterEnd) { Label(names[i], zone.label, 5.5f, Modifier.wrapContentWidth(unbounded = true)) }
+            if (labelSide == 0) Box(Modifier.width(18.dp), contentAlignment = Alignment.CenterEnd) { Label(names[i], zone.label, 5.5f, Modifier.wrapContentWidth(unbounded = true)) }
             Box(Modifier.size(14.dp, 7.dp).background(if (level >= th[i]) (if (i == 4) HW.C.ledRed else if (i == 3) HW.C.ledAmber else HW.C.ledGreen) else HW.C.ledOffDark, RoundedCornerShape(1.dp)))
+            if (labelSide == 1) Box(Modifier.width(18.dp), contentAlignment = Alignment.CenterStart) { Label(names[i], zone.label, 5.5f, Modifier.wrapContentWidth(unbounded = true)) }
         }
     }
 }
@@ -324,5 +325,44 @@ fun RockerV(topText: String, bottomText: String, bottom: Boolean, zone: Zone, mo
                 Text(if (side == 0) topText else bottomText, color = zone.keyText, fontSize = (HW.S.key * HW.G.fontScale).sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false)
             }
         }
+    }
+}
+
+/** Poti mit Skalenwerten (links/rechts) darunter. */
+@Composable
+fun ScaleKnob(label: String, value: Float, def: Float, size: Dp, zone: Zone, left: String, right: String, onChange: (Float) -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Knob(label, value, def, size, zone, onChange = onChange)
+        Row(Modifier.width(size + 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Label(left, zone.label, 6f); Label(right, zone.label, 6f)
+        }
+    }
+}
+
+/** 3-Segment-Signalpegel (gruen/gelb/rot) fuer Titelbalken. */
+@Composable
+fun Level3(level: Float) {
+    Row(Modifier.padding(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        val th = listOf(0.02f, 0.2f, 0.7f)
+        val cols = listOf(HW.C.ledGreen, HW.C.ledAmber, HW.C.ledRed)
+        for (i in 0..2) Box(Modifier.size(9.dp, 8.dp).background(if (level >= th[i]) cols[i] else HW.C.ledOffDark, RoundedCornerShape(1.dp)))
+    }
+}
+
+/** 9 runde LED-Punkte: Gain-Reduktion 0..20 dB (Skala 0/5/10/15/20). */
+@Composable
+fun GrDots(gr: Float, zone: Zone) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (i in 0 until 9) {
+                val on = gr >= i * 2.5f + 0.5f
+                val c = if (i >= 7) HW.C.ledRed else if (i >= 5) HW.C.ledAmber else HW.C.ledGreen
+                Box(Modifier.size(9.dp).background(if (on) c else HW.C.ledOffDark, CircleShape).border(1.dp, HW.C.steelShadow, CircleShape))
+            }
+        }
+        Row(Modifier.width(100.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            for (t in listOf("0", "5", "10", "15", "20")) Label(t, zone.label, 6f)
+        }
+        Label("GR dB", zone.label, 6f)
     }
 }

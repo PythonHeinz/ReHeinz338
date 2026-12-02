@@ -229,7 +229,7 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
         Column(Modifier.weight(1f).fillMaxWidth().background(HW.C.chassisBg)) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().zoneBg(z)) {
                 val h = maxHeight
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = h), verticalArrangement = Arrangement.Center) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = h), verticalArrangement = Arrangement.Top) {
                     if (machine == 0) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) { Drum1Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth()) }
