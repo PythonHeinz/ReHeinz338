@@ -253,7 +253,7 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
             BassKeyboard(
                 base, if (cur.gate) cur.note - 12 * octOf(cur.note) else -1, if (cur.accent) HW.C.ledRed else HW.C.ledAmber,
                 listOf(oct < 0, oct > 0, cur.accent, cur.slide), listOf(HW.C.ledAmber, HW.C.ledAmber, HW.C.ledRed, HW.C.ledGreen),
-                cur.gate, !cur.gate,
+                !pitch, !cur.gate,
                 Modifier.weight(1f).fillMaxHeight(),
                 onNote = { n ->
                     if (pitch) {
@@ -289,11 +289,14 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
     }
 }
 
-/** Liegender grauer Rechteck-Taster. */
+/** Flacher, liegender Taster: schwarzer Einbaurahmen, Metallflaeche, helle Oberkante. */
 @Composable
 fun GrayKey(modifier: Modifier, onClick: () -> Unit) {
     val s = RoundedCornerShape(2.dp)
-    Box(modifier.background(HW.C.bassGrayKey, s).border(1.dp, HW.C.bevelShadow, s).clickable(onClick = onClick))
+    Box(modifier.background(HW.C.bassBlackField, s).padding(1.2.dp).clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(HW.C.knobSilverTop, HW.C.knobSilverBottom)), RoundedCornerShape(1.5.dp)))
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 0.8.dp, start = 2.dp, end = 2.dp).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.85f)))
+    }
 }
 
 @Composable

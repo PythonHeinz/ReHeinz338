@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -464,25 +465,57 @@ fun BassKeyboard(
             drawText(m, topLeft = Offset(fx + k * w + (w - m.size.width) / 2f, barT + (barH - m.size.height) / 2f))
             if (k > 0) drawLine(Color.White.copy(alpha = 0.35f), Offset(fx + k * w, barT + 2f), Offset(fx + k * w, barT + barH - 2f), 1f)
         }
-        // Achtelnote + LED (links)
-        val nm = tm.measure("\u266A", androidx.compose.ui.text.TextStyle(color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
-        drawText(nm, topLeft = Offset(fx + w * 0.35f, (boxH - nm.size.height) / 2f))
-        led(fx + w * 1.45f, boxH / 2f, noteLed)
-        // Achtelpause (gezeichnet) + LED + flacher grauer Taster (rechts)
-        val rx = fx + 2 * w
-        val cx0 = rx + w * 0.38f
-        val cy0 = boxH * 0.5f
         val u = 1.dp.toPx()
-        drawLine(Color.Black, Offset(cx0 + 2.5f * u, cy0 - 6 * u), Offset(cx0 - 2 * u, cy0 + 6 * u), 1.6f * u)
-        drawLine(Color.Black, Offset(cx0 - 2.5f * u, cy0 - 3.5f * u), Offset(cx0 + 2.5f * u, cy0 - 6 * u), 1.4f * u)
-        drawCircle(Color.Black, 1.9f * u, Offset(cx0 - 2.5f * u, cy0 - 3.5f * u))
-        led(rx + w * 0.95f, boxH / 2f, restLed)
-        drawRoundRect(HW.C.bassGrayKey, Offset(rx + w * 1.25f, boxH * 0.38f), Size(w * 0.68f, boxH * 0.26f), CornerRadius(2.dp.toPx()))
-        drawRoundRect(HW.C.bevelShadow, Offset(rx + w * 1.25f, boxH * 0.38f), Size(w * 0.68f, boxH * 0.26f), CornerRadius(2.dp.toPx()), style = Stroke(1.2f))
+        val frame = HW.C.bassBlackField
+        // Rahmen beider Kaesten (1 dp schwarz), Teilung bei x = Mitte zwischen UP und ACCENT
+        drawRect(frame, Offset(fx, 0f), Size(4 * w, boxH + 1f), style = Stroke(1.5f * u))
+        drawLine(frame, Offset(fx + 2 * w, 0f), Offset(fx + 2 * w, boxH + 1f), 1.5f * u)
+        // Sechzehntelnote (links): schraeger Notenkopf, Hals, zwei Faehnchen
+        run {
+            val hx = fx + w * 0.62f
+            val hy = boxH * 0.76f
+            rotate(-22f, Offset(hx, hy)) { drawOval(Color.Black, Offset(hx - 4.6f * u, hy - 3.2f * u), Size(9.2f * u, 6.4f * u)) }
+            val sx = hx + 4.2f * u
+            val top = boxH * 0.16f
+            drawLine(Color.Black, Offset(sx, hy - 0.5f * u), Offset(sx, top), 1.7f * u)
+            for (k in 0..1) {
+                val y0 = top + k * 4.6f * u
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(sx, y0)
+                    cubicTo(sx + 1f * u, y0 + 3.5f * u, sx + 7.5f * u, y0 + 3f * u, sx + 6f * u, y0 + 8.5f * u)
+                    cubicTo(sx + 6.5f * u, y0 + 4.5f * u, sx + 2.5f * u, y0 + 4f * u, sx, y0 + 4.2f * u)
+                    close()
+                }
+                drawPath(p, Color.Black)
+            }
+        }
+        led(fx + w * 1.5f, boxH / 2f, noteLed)
+        // Achtelpause (rechts): Schraegstrich, dicker Punkt, kurzer Bogen oben links
+        run {
+            val cx0 = fx + 2 * w + w * 0.5f
+            val cy0 = boxH * 0.5f
+            drawLine(Color.Black, Offset(cx0 + 3.5f * u, cy0 - 8 * u), Offset(cx0 - 3f * u, cy0 + 9 * u), 2.1f * u)
+            val bow = androidx.compose.ui.graphics.Path().apply {
+                moveTo(cx0 + 3.5f * u, cy0 - 8 * u)
+                quadraticBezierTo(cx0 - 1f * u, cy0 - 9.5f * u, cx0 - 3f * u, cy0 - 5.5f * u)
+            }
+            drawPath(bow, Color.Black, style = Stroke(1.7f * u))
+            drawCircle(Color.Black, 2.6f * u, Offset(cx0 - 3f * u, cy0 - 4.6f * u))
+        }
+        led(fx + 2 * w + w * 1.12f, boxH / 2f, restLed)
+        // flacher Hardware-Taster: schwarzer Einbaurahmen, Metallflaeche, helle Oberkante
+        run {
+            val bx = fx + 2 * w + w * 1.42f
+            val bw = w * 0.52f
+            val by = boxH * 0.4f
+            val bh = boxH * 0.22f
+            drawRoundRect(frame, Offset(bx - 1.2f * u, by - 1.2f * u), Size(bw + 2.4f * u, bh + 2.4f * u), CornerRadius(2.dp.toPx()))
+            drawRoundRect(Brush.verticalGradient(listOf(HW.C.knobSilverTop, HW.C.knobSilverBottom), by, by + bh), Offset(bx, by), Size(bw, bh), CornerRadius(1.5.dp.toPx()))
+            drawLine(Color.White.copy(alpha = 0.85f), Offset(bx + 1.5f * u, by + 0.8f * u), Offset(bx + bw - 1.5f * u, by + 0.8f * u), 1.2f * u)
+        }
         // schwarze Trennlinien
         for (i in 1 until cols) drawLine(line, Offset(i * w, if (i > 8) boxH + 1f else 0f), Offset(i * w, h), 1.5f)
         drawLine(line, Offset(fx, 0f), Offset(fx, h), 2f)
-        drawLine(line, Offset(fx + 2 * w, 0f), Offset(fx + 2 * w, boxH), 1.5f)
     }
 }
 

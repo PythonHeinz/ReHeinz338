@@ -66,9 +66,6 @@ object HW {
         val pianoBlack = Color(0xFF181A1E)
         val bassSilver = Color(0xFFCDD1D6)      // helle Seitenfelder / Funktionskasten (BASS)
         val bassGrayKey = Color(0xFF8A8F96)     // liegender grauer Rechteck-Taster
-        val ledWell = Color(0xFF0E0F11)         // dunkle LED-Einfassung (BASS)
-        val ledOff = Color(0xFF4A1612)          // LED aus: dunkelrot
-        val ledOn = Color(0xFFFF2A1E)           // LED an: kraeftiges Rot
         val bassBlackField = Color(0xFF111316)  // schwarzes Feld / Querbalken
         val pianoActive = Color(0xFFFFB020)
         // Step-Taster Drum 1 (vier Farbgruppen)
