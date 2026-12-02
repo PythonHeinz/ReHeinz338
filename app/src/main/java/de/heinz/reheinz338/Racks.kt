@@ -373,7 +373,7 @@ fun FxMaster(st: Studio, d: Dim) {
     FxPanel(HW.T.master, HW.C.masterTitle, null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             VLedChain(st.meterL, z, 0)
-            Fader(HW.T.vol, Native.getFx(Fx.MASTER), 0.85f, z, Modifier.height(d.fader * 1.1f)) { Native.setFx(Fx.MASTER, it) }
+            Fader("", Native.getFx(Fx.MASTER), 0.85f, z, Modifier.height(d.fader * 1.1f)) { Native.setFx(Fx.MASTER, it) }
             VLedChain(st.meterR, z, 1)
         }
         val cOn = Native.getFx(Fx.COMP_ON) > 0.5f
@@ -389,13 +389,20 @@ fun FxPcf(st: Studio, d: Dim) {
     FxPanel(HW.T.pcf, HW.C.fxTitle, Fx.PCF_ON, lvl = st.fxLvl[0]) {
         var pat by remember { mutableIntStateOf(Native.getPcfPattern()) }
         var lp by remember { mutableStateOf(Native.getFx(Fx.PCF_MODE) < 0.5f) }
-        HRow(3.dp) {
+        Row(verticalAlignment = Alignment.Top) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            HRow(3.dp) {
             Btn("-", false, z, Modifier.width(22.dp), h = d.keyH) { pat = (pat + 23) % 24; Native.setPcfPattern(pat) }
             SevenSeg("%02d".format(pat + 1), d.seg)
             Btn("+", false, z, Modifier.width(22.dp), h = d.keyH) { pat = (pat + 1) % 24; Native.setPcfPattern(pat) }
+            }
             Label(HW.T.pattern, z.label)
+          }
             Spacer(Modifier.weight(1f))
-            RockerV(HW.T.bp, HW.T.lp, lp, z, Modifier.width(34.dp), d.keyH * 2) { lp = !lp; Native.setFx(Fx.PCF_MODE, if (lp) 0f else 1f) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                RockerV(HW.T.bp, HW.T.lp, lp, z, Modifier.width(34.dp), d.keyH * 2) { lp = !lp; Native.setFx(Fx.PCF_MODE, if (lp) 0f else 1f) }
+                Label(HW.T.mode, z.label)
+            }
         }
         val ids = intArrayOf(Fx.PCF_FREQ, Fx.PCF_RESO, Fx.PCF_DEPTH, Fx.PCF_MIX)
         val defs = floatArrayOf(0.5f, 0.4f, 0.5f, 0.6f)
@@ -412,13 +419,20 @@ fun FxDelay(st: Studio, d: Dim) {
         var n by remember { mutableIntStateOf(Native.delaySteps()) }
         var trip by remember { mutableStateOf(Native.getFx(Fx.DLY_MODE) > 0.5f) }
         fun setSteps(v: Int) { n = v.coerceIn(1, 16); Native.setFx(Fx.DLY_TIME, (n - 1) / 15f) }
-        HRow(3.dp) {
-            Btn("-", false, z, Modifier.width(22.dp), h = d.keyH) { setSteps(n - 1) }
-            SevenSeg("%02d".format(n), d.seg)
-            Btn("+", false, z, Modifier.width(22.dp), h = d.keyH) { setSteps(n + 1) }
-            Label(HW.T.steps, z.label)
+        Row(verticalAlignment = Alignment.Top) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                HRow(3.dp) {
+                    Btn("-", false, z, Modifier.width(22.dp), h = d.keyH) { setSteps(n - 1) }
+                    SevenSeg("%02d".format(n), d.seg)
+                    Btn("+", false, z, Modifier.width(22.dp), h = d.keyH) { setSteps(n + 1) }
+                }
+                Label(HW.T.steps, z.label)
+            }
             Spacer(Modifier.weight(1f))
-            RockerV("3", "\u266A", !trip, z, Modifier.width(34.dp), d.keyH * 2) { trip = !trip; Native.setFx(Fx.DLY_MODE, if (trip) 1f else 0f) }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                RockerV("3", "\u266A", !trip, z, Modifier.width(34.dp), d.keyH * 2) { trip = !trip; Native.setFx(Fx.DLY_MODE, if (trip) 1f else 0f) }
+                Label(HW.T.mode, z.label)
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             ScaleKnob(HW.T.dpan, Native.getFx(Fx.DLY_PAN), 0.5f, d.knob, z, "L", "R") { Native.setFx(Fx.DLY_PAN, it) }

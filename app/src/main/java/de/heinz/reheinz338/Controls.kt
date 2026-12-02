@@ -298,10 +298,13 @@ fun PowerKey(on: Boolean, width: Dp = 30.dp, onClick: () -> Unit) {
     val shape = RoundedCornerShape(3.dp)
     Box(
         Modifier.size(width = width, height = 14.dp).clip(shape)
-            .then(if (on) Modifier.background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(HW.C.ledRed, HW.C.backlightPatternEdge))) else Modifier.background(HW.C.ledOffDark))
+            .then(if (on) Modifier.background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(HW.C.ledRed, HW.C.backlightPatternEdge))) else Modifier.background(Color(0xFF4A1616)))
             .border(1.dp, HW.C.steelShadow, shape)
-            .clickable(onClick = onClick)
-    )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(Modifier.size(6.dp).background(if (on) Color(0xFFFFB4A8) else Color(0xFF2A0C0C), CircleShape).border(0.5.dp, HW.C.steelShadow, CircleShape))
+    }
 }
 
 /** Senkrechte 5-teilige Pegelkette (CLIP oben bis -36 unten), optional mit Beschriftung links. */
@@ -311,9 +314,9 @@ fun VLedChain(level: Float, zone: Zone, labelSide: Int) {
     val names = listOf("-36", "-24", "-12", "-6", "CLIP")
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         for (i in th.indices.reversed()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (labelSide == 0) Box(Modifier.width(18.dp), contentAlignment = Alignment.CenterEnd) { Label(names[i], zone.label, 5.5f, Modifier.wrapContentWidth(unbounded = true)) }
+            if (labelSide == 0) { Box(Modifier.width(18.dp), contentAlignment = Alignment.CenterEnd) { Label(names[i], zone.label, 5.5f, Modifier.wrapContentWidth(unbounded = true)) }; Box(Modifier.width(4.dp).height(1.dp).background(zone.tick)) }
             Box(Modifier.size(14.dp, 7.dp).background(if (level >= th[i]) (if (i == 4) HW.C.ledRed else if (i == 3) HW.C.ledAmber else HW.C.ledGreen) else HW.C.ledOffDark, RoundedCornerShape(1.dp)))
-            if (labelSide == 1) Box(Modifier.width(18.dp), contentAlignment = Alignment.CenterStart) { Label(names[i], zone.label, 5.5f, Modifier.wrapContentWidth(unbounded = true)) }
+            if (labelSide == 1) { Box(Modifier.width(4.dp).height(1.dp).background(zone.tick)); Box(Modifier.width(18.dp), contentAlignment = Alignment.CenterStart) { Label(names[i], zone.label, 5.5f, Modifier.wrapContentWidth(unbounded = true)) } }
         }
     }
 }

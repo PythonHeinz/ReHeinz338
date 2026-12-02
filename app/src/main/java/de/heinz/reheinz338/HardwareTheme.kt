@@ -39,8 +39,8 @@ object HW {
         // Titelbalken
         val patternTitle = Color(0xFFA83232)
         val mixTitle = Color(0xFF6E8A3A)
-        val fxTitle = Color(0xFF2E6A8A)
-        val masterTitle = Color(0xFF8A7A2C)
+        val fxTitle = Color(0xFF2E75B6)
+        val masterTitle = Color(0xFF8E9B3B)
         val drum2Head = Color(0xFFC85A2A)
         val titleText = Color(0xFFF2EEE4)
         // 7-Segment-LED
