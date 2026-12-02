@@ -294,7 +294,14 @@ fun MiniStereoLeds(l: Float, r: Float, modifier: Modifier = Modifier) {
 
 /** Breiter, rot hinterleuchteter Power-/Bypass-Taster fuer die Titelbalken. */
 @Composable
-fun PowerKey(on: Boolean, width: Dp = 30.dp, onClick: () -> Unit) {
+fun PowerKey(on: Boolean, width: Dp = 30.dp, tall: Boolean = false, onClick: () -> Unit) {
+    if (tall) {
+        val sh = RoundedCornerShape(5.dp)
+        Box(Modifier.size(width = width, height = 12.dp).clip(sh)
+            .background(if (on) Brush.verticalGradient(listOf(Color(0xFFFF6A5A), Color(0xFFD42A1E), Color(0xFFA81810))) else Brush.verticalGradient(listOf(Color(0xFF5A1C18), Color(0xFF3A100E))), sh)
+            .border(1.dp, HW.C.steelShadow, sh).clickable(onClick = onClick))
+        return
+    }
     val shape = RoundedCornerShape(3.dp)
     Box(
         Modifier.size(width = width, height = 14.dp).clip(shape)
@@ -323,16 +330,19 @@ fun VLedChain(level: Float, zone: Zone, labelSide: Int) {
 
 /** Senkrechte zweistufige Wippe: oben/unten. bottom = unterer Zustand aktiv. */
 @Composable
-fun RockerV(topText: String, bottomText: String, bottom: Boolean, zone: Zone, modifier: Modifier = Modifier, h: Dp = HW.S.keyHeight, onToggle: () -> Unit) {
+fun RockerV(topText: String, bottomText: String, bottom: Boolean, zone: Zone, modifier: Modifier = Modifier, h: Dp = HW.S.keyHeight, topIcon: (@Composable () -> Unit)? = null, onToggle: () -> Unit) {
     Column(modifier.height(h).background(HW.C.shaft, RoundedCornerShape(3.dp)).padding(HW.G.buttonInsetPadding.dp).clickable(onClick = onToggle)) {
         for (side in 0..1) {
             val active = (side == 1) == bottom
             val shape = if (side == 0) RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp) else RoundedCornerShape(bottomStart = 2.dp, bottomEnd = 2.dp)
+            val fill = if (active) Brush.verticalGradient(listOf(Color(0xFFF2FAFF), Color(0xFFA9D8F0))) else Brush.verticalGradient(listOf(Color(0xFF3C4147), Color(0xFF2B2F34)))
             Box(
-                Modifier.weight(1f).fillMaxWidth().background(HW.keyBrush(zone, active), shape).border(HW.G.bevelWidthDp.dp, if (active) HW.C.bevelShadow else HW.C.bevelLight, shape),
+                Modifier.weight(1f).fillMaxWidth().background(fill, shape).border(HW.G.bevelWidthDp.dp, if (active) Color.White else HW.C.bevelShadow, shape),
                 contentAlignment = Alignment.Center
             ) {
-                Text(if (side == 0) topText else bottomText, color = zone.keyText, fontSize = (HW.S.key * HW.G.fontScale).sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false)
+                val tc = if (active) Color(0xFF10202A) else Color(0xFF9AA0A6)
+                if (side == 0 && topIcon != null) topIcon()
+                else Text(if (side == 0) topText else bottomText, color = tc, fontSize = (HW.S.key * HW.G.fontScale).sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -362,18 +372,21 @@ fun Level3(level: Float) {
 /** 9 runde LED-Punkte: Gain-Reduktion 0..20 dB (Skala 0/5/10/15/20). */
 @Composable
 fun GrDots(gr: Float, zone: Zone) {
+    // 9 Punkte symmetrisch -40..+40 dB; die Engine meldet nur Pegelreduktion 0..40 dB (links der Mitte).
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (i in 0 until 9) {
-                val on = gr >= i * 2.5f + 0.5f
-                val c = if (i >= 7) HW.C.ledRed else if (i >= 5) HW.C.ledAmber else HW.C.ledGreen
+                val on = i <= 4 && gr >= (4 - i) * 10f + 0.5f
+                val c = if (i == 4) HW.C.ledGreen else if (i <= 1) HW.C.ledRed else HW.C.ledAmber
                 Box(Modifier.size(9.dp).background(if (on) c else HW.C.ledOffDark, CircleShape).border(1.dp, HW.C.steelShadow, CircleShape))
             }
         }
-        Row(Modifier.width(100.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            for (t in listOf("0", "5", "10", "15", "20")) Label(t, zone.label, 6f)
+        Box(Modifier.width(9.dp * 9 + 4.dp * 8)) {
+            val labels = listOf("-40", "-20", "0", "+20", "+40")
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                for (t in labels) Box(Modifier.width(9.dp * 1), contentAlignment = Alignment.Center) { Label(t, zone.label, 6f, Modifier.wrapContentWidth(unbounded = true)) }
+            }
         }
-        Label("GR dB", zone.label, 6f)
     }
 }
 

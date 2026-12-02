@@ -315,7 +315,7 @@ fun BarSlider(value: Float, modifier: Modifier, onChange: (Float) -> Unit) {
 
 /** Senkrechter Fader mit Kappe (Lautstaerke, PCF-Regler, Shuffle). */
 @Composable
-fun Fader(label: String, value: Float, def: Float, zone: Zone, modifier: Modifier, onChange: (Float) -> Unit) {
+fun Fader(label: String, value: Float, def: Float, zone: Zone, modifier: Modifier, ticks: Boolean = false, onChange: (Float) -> Unit) {
     val state = remember { mutableFloatStateOf(value) }
     LaunchedEffect(value) { state.floatValue = value }
     var v by state
@@ -333,6 +333,12 @@ fun Fader(label: String, value: Float, def: Float, zone: Zone, modifier: Modifie
             val cx = this.size.width / 2f
             val capH = 12.dp.toPx()
             val travel = this.size.height - capH
+            if (ticks) for (i in 0..10) {
+                val ty = capH / 2f + travel * i / 10f
+                val len = if (i % 5 == 0) 6.dp.toPx() else 4.dp.toPx()
+                drawLine(zone.tick, Offset(cx - 4.dp.toPx() - len, ty), Offset(cx - 4.dp.toPx(), ty), 1.2f)
+                drawLine(zone.tick, Offset(cx + 4.dp.toPx(), ty), Offset(cx + 4.dp.toPx() + len, ty), 1.2f)
+            }
             drawRect(HW.C.faderSlot, Offset(cx - 2f, capH / 2f), Size(4f, travel))
             val y = travel * (1f - v)
             drawRect(HW.C.faderCap, Offset(1f, y), Size(this.size.width - 2f, capH))

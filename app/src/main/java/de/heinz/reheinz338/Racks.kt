@@ -7,6 +7,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
@@ -359,7 +361,7 @@ private fun FxPanel(title: String, color: Color, powerId: Int?, rev: Int = 0, lv
     val z = HW.Fx
     var on by remember(rev) { mutableStateOf(powerId == null || Native.getFx(powerId) > 0.5f) }
     Column(Modifier.fillMaxWidth().zoneBg(z), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        TitleBar(title, color, trailing = if (lvl == null) null else ({ Level3(if (on) lvl else 0f) }), leading = if (powerId == null) null else ({ PowerKey(on) { on = !on; Native.setFx(powerId, if (on) 1f else 0f) } }))
+        TitleBar(title, color, trailing = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) { if (powerId != null) { for (k in 0..2) Box(Modifier.size(2.dp, 8.dp).background(Color(0xFF14202C), RoundedCornerShape(1.dp))); Spacer(Modifier.width(3.dp)) }; if (lvl != null) Level3(if (on) lvl else 0f) } }, leading = if (powerId == null) null else ({ PowerKey(on, 34.dp, tall = true) { on = !on; Native.setFx(powerId, if (on) 1f else 0f) } }))
         Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             content()
         }
@@ -373,7 +375,7 @@ fun FxMaster(st: Studio, d: Dim) {
     FxPanel(HW.T.master, HW.C.masterTitle, null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             VLedChain(st.meterL, z, 0)
-            Fader("", Native.getFx(Fx.MASTER), 0.85f, z, Modifier.height(d.fader * 1.1f)) { Native.setFx(Fx.MASTER, it) }
+            Fader("", Native.getFx(Fx.MASTER), 0.85f, z, Modifier.height(d.fader * 1.1f), ticks = true) { Native.setFx(Fx.MASTER, it) }
             VLedChain(st.meterR, z, 1)
         }
         val cOn = Native.getFx(Fx.COMP_ON) > 0.5f
@@ -407,7 +409,7 @@ fun FxPcf(st: Studio, d: Dim) {
         val ids = intArrayOf(Fx.PCF_FREQ, Fx.PCF_RESO, Fx.PCF_DEPTH, Fx.PCF_MIX)
         val defs = floatArrayOf(0.5f, 0.4f, 0.5f, 0.6f)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            for (i in 0 until 4) Fader(HW.T.pcfFaders[i], Native.getFx(ids[i]), defs[i], z, Modifier.height(d.fader)) { Native.setFx(ids[i], it) }
+            for (i in 0 until 4) Fader(HW.T.pcfFaders[i], Native.getFx(ids[i]), defs[i], z, Modifier.height(d.fader), ticks = true) { Native.setFx(ids[i], it) }
         }
     }
 }
@@ -430,7 +432,12 @@ fun FxDelay(st: Studio, d: Dim) {
             }
             Spacer(Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                RockerV("3", "\u266A", !trip, z, Modifier.width(34.dp), d.keyH * 2) { trip = !trip; Native.setFx(Fx.DLY_MODE, if (trip) 1f else 0f) }
+                RockerV("3", "\u266A", !trip, z, Modifier.width(34.dp), d.keyH * 2, topIcon = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Canvas(Modifier.size(16.dp, 4.dp)) { val w = size.width; val c = if (trip) Color(0xFF10202A) else Color(0xFF9AA0A6); drawLine(c, Offset(0f, size.height), Offset(0f, 1f), 1.2f); drawLine(c, Offset(0f, 1f), Offset(w, 1f), 1.2f); drawLine(c, Offset(w, 1f), Offset(w, size.height), 1.2f) }
+                        Text("3", color = if (trip) Color(0xFF10202A) else Color(0xFF9AA0A6), fontSize = (HW.S.key * HW.G.fontScale).sp, fontWeight = if (trip) FontWeight.Bold else FontWeight.Normal)
+                    }
+                }) { trip = !trip; Native.setFx(Fx.DLY_MODE, if (trip) 1f else 0f) }
                 Label(HW.T.mode, z.label)
             }
         }
