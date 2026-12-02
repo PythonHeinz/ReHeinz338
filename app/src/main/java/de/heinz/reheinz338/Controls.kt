@@ -267,3 +267,21 @@ fun GrScale(zone: Zone, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** Kleine Stereo-LED-Kette (L/R, zwei senkrechte Spuren, gruen/gelb/rot) fuer die Transportleiste. */
+@Composable
+fun MiniStereoLeds(l: Float, r: Float, modifier: Modifier = Modifier) {
+    Canvas(modifier.background(HW.C.meterBg, RoundedCornerShape(2.dp))) {
+        val n = 8
+        val segH = size.height / n
+        val th = floatArrayOf(0.02f, 0.05f, 0.1f, 0.2f, 0.35f, 0.55f, 0.8f, 0.97f)
+        for (ch in 0..1) {
+            val v = if (ch == 0) l else r
+            val x = size.width * (0.12f + 0.46f * ch)
+            for (i in 0 until n) {
+                val col = if (i >= 7) HW.C.ledRed else if (i >= 5) HW.C.ledAmber else HW.C.ledGreen
+                drawRect(if (v >= th[i]) col else HW.C.ledOffDark, Offset(x, size.height - (i + 1) * segH + 1f), Size(size.width * 0.34f, segH - 1.5f))
+            }
+        }
+    }
+}

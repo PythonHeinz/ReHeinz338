@@ -259,7 +259,7 @@ fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, on
 
 /** Gummi-Schritttaster mit optionaler LED. 'offColor'/'onColor' kommen aus dem Theme der aufrufenden Zone. */
 @Composable
-fun Pad(on: Boolean, playhead: Boolean, selected: Boolean, label: String, offColor: Color, onColor: Color, modifier: Modifier, ledColor: Color? = null, ledBar: Boolean = false, onClick: () -> Unit) {
+fun Pad(on: Boolean, playhead: Boolean, selected: Boolean, label: String, offColor: Color, onColor: Color, modifier: Modifier, ledColor: Color? = null, ledBar: Boolean = false, ledBarFrac: Float = 0.78f, onClick: () -> Unit) {
     val color = when {
         on && playhead -> HW.C.bassPadPlay
         on -> onColor
@@ -275,7 +275,7 @@ fun Pad(on: Boolean, playhead: Boolean, selected: Boolean, label: String, offCol
     ) {
         if (label.isNotEmpty()) Text(label, color = HW.C.selection, fontSize = (HW.S.note * HW.G.fontScale).sp, maxLines = 1, softWrap = false)
         if (ledColor != null && ledBar) {
-            Box(Modifier.align(Alignment.TopCenter).padding(top = 3.dp).fillMaxWidth(0.78f).height(5.dp)
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 3.dp).fillMaxWidth(ledBarFrac).height(5.dp)
                 .background(if (on) ledColor else if (playhead) HW.C.ledAmber else HW.C.ledOffDark, RoundedCornerShape(1.5.dp))
                 .border(1.dp, HW.C.steelShadow, RoundedCornerShape(1.5.dp)))
         } else if (ledColor != null) Box(Modifier.align(Alignment.TopCenter).padding(top = 3.dp)) { Led(on || playhead, if (on) ledColor else HW.C.ledAmber, 6.dp) }
@@ -391,18 +391,20 @@ fun Piano(baseNote: Int, whites: Int, active: Int, modifier: Modifier, onKey: (I
         val h = this.size.height
         val cr = HW.G.pianoKeyCornerDp.dp.toPx()
         val stemW = HW.G.pianoStemWidthDp.dp.toPx()
-        fun key(x: Float, kw: Float, kh: Float, col: Color, on: Boolean, stemColor: Color) {
+        fun key(x: Float, kw: Float, kh: Float, col: Color, on: Boolean, stemColor: Color, black: Boolean = false) {
             val p = androidx.compose.ui.graphics.Path().apply {
                 addRoundRect(androidx.compose.ui.geometry.RoundRect(x, 0f, x + kw, kh, CornerRadius(0f), CornerRadius(0f), CornerRadius(cr), CornerRadius(cr)))
             }
             drawPath(p, col)
             val cx = x + kw / 2f
-            drawCircle(if (on) HW.C.ledAmber else HW.C.ledOffDark, 2.2.dp.toPx(), Offset(cx, kh * 0.64f))
-            drawRect(Brush.horizontalGradient(listOf(HW.C.knobSilverBottom, HW.C.knobSilverTop, HW.C.knobSilverBottom), cx - stemW / 2f, cx + stemW / 2f), Offset(cx - stemW / 2f, kh * 0.70f), Size(stemW, kh * 0.24f))
+            val ly = if (black) kh * 0.26f else kh * 0.64f
+            drawCircle(if (on) HW.C.ledAmber else HW.C.ledOffDark, 2.4.dp.toPx(), Offset(cx, ly))
+            drawCircle(HW.C.knobSilverBottom, 2.4.dp.toPx(), Offset(cx, ly), style = Stroke(1f))
+            drawRect(Brush.horizontalGradient(listOf(HW.C.knobSilverBottom, HW.C.knobSilverTop, HW.C.knobSilverBottom), cx - stemW / 2f, cx + stemW / 2f), Offset(cx - stemW / 2f, if (black) kh * 0.38f else kh * 0.70f), Size(stemW, if (black) kh * 0.42f else kh * 0.24f))
         }
         for (i in 0 until whites) key(i * w + 1f, w - 2f, h, if (whiteNote(i) == active) HW.C.pianoActive else HW.C.pianoWhite, whiteNote(i) == active, HW.C.knobSilverTop)
         for (i in 0 until whites) if (hasBlackAfter(i, whites))
-            key((i + 1) * w - w * 0.3f, w * 0.6f, h * 0.62f, if (whiteNote(i) + 1 == active) HW.C.pianoActive else HW.C.pianoBlack, whiteNote(i) + 1 == active, HW.C.knobSilverTop)
+            key((i + 1) * w - w * 0.3f, w * 0.6f, h * 0.62f, if (whiteNote(i) + 1 == active) HW.C.pianoActive else HW.C.pianoBlack, whiteNote(i) + 1 == active, HW.C.knobSilverTop, true)
     }
 }
 

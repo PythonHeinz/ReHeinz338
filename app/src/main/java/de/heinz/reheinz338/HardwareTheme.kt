@@ -69,7 +69,7 @@ object HW {
         val d1Group = listOf(Color(0xFFC83228), Color(0xFFD86820), Color(0xFFE0B828), Color(0xFFE6E2D6))
         val d1PadOff = Color(0xFF282A2E)
         // Step-Taster Drum 2
-        val d2Pad = Color(0xFFC2BCB0)
+        val d2Pad = Color(0xFFBFC3C8)
         val d2PadLed = Color(0xFFD83228)
         val d2PadOn = Color(0xFFFFB347)
         val padLed = Color(0xFFFFF4D0)
@@ -94,6 +94,9 @@ object HW {
         val backlightBankEdge = Color(0xFF8E1E1E)
         val slideSwitchBody = Color(0xFF22252A)
         val slideSwitchGroove = Color(0xFF555B64)
+        val d2BlockBar = Color(0xFF2E3034)
+        val d2BlockTitle = Color(0xFFFF9A3C)
+        val d1PadLed = Color(0xFFFF7A6A)
         val knobRedTop = Color(0xFFE04A3C)
         val knobRedBottom = Color(0xFFC83228)
         val knobBlackTop = Color(0xFF3A3A3C)
@@ -261,6 +264,7 @@ object HW {
         const val drum1MiniKnobDp = 18f
         const val drum1SelectorDp = 38f     // 12-Positionen-Drehwahlschalter DRUM 1
         const val drum2MiniKnobDp = 16f
+        const val drum2UnitDp = 27f         // Breite einer Poti-Zelle in DRUM 2 (Hochformat, scrollend)
         const val backlightOffsetX = 0.62f  // Gluehkern, Anteil der Breite
         const val backlightOffsetY = 0.65f  // Gluehkern, Anteil der Hoehe
         const val wallKeyTextSize = 7.5f    // Tastertext in den MIX-Streifen der Wand (sp)
@@ -295,7 +299,9 @@ object HW {
         val keyHeightPortrait: Dp = 36.dp
         val padLandscape: Dp = G.stepPadHeightDp.dp
         val padPortrait: Dp = 52.dp
-        val pad2Landscape: Dp = 46.dp
+        val pad2Landscape: Dp = 42.dp
+        val pad2Portrait: Dp = 50.dp
+        val pad1Height: Dp = 40.dp
         val titleBar: Dp = 14.dp
         val patternWidth: Dp = 104.dp
         val mixWidth: Dp = 100.dp

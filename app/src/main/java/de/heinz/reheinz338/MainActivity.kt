@@ -216,7 +216,7 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
                 TBtns(st, z, h, false, onExport)
                 mid()
                 Spacer(Modifier.weight(1f))
-                Meter(st.meterL, st.meterR, Modifier.width(20.dp).height(30.dp))
+                MiniStereoLeds(st.meterL, st.meterR, Modifier.width(22.dp).height(30.dp))
                 Knob(HW.T.vol, Native.getFx(Fx.MASTER), 0.85f, knob, z) { Native.setFx(Fx.MASTER, it) }
                 Btn(HW.T.wall, st.wall, z, Modifier.width(58.dp), HW.C.ledAmber, h) { onToggleWall() }
                 Btn(HW.T.update, false, z, Modifier.width(38.dp), h = h) { onUpdate() }
