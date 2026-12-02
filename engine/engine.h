@@ -298,6 +298,56 @@ private:
         return ended;
     }
 
+public:
+    // ---- Projekt: Zugriff auf beliebige Patterns (Speichern/Laden) und Zuruecksetzen ----
+    int patBass(int bass, int pat, int step) const {
+        if (bass < 0 || bass > 1 || pat < 0 || pat >= kPatterns || step < 0 || step >= kSteps) return 0;
+        return bassSteps_[bass][pat][step].load();
+    }
+    void setPatBass(int bass, int pat, int step, int packed) {
+        if (bass < 0 || bass > 1 || pat < 0 || pat >= kPatterns || step < 0 || step >= kSteps) return;
+        bassSteps_[bass][pat][step].store(static_cast<uint16_t>(packed));
+    }
+    /** voice 0..D_COUNT-1: Schrittmaske; voice == D_COUNT: Accent-Maske. */
+    int patDrum(int machine, int pat, int voice) const {
+        if (machine < 0 || machine > 1 || pat < 0 || pat >= kPatterns || voice < 0 || voice > D_COUNT) return 0;
+        const DrumPattern& d = pat_[machine][pat];
+        return voice == D_COUNT ? d.accent.load() : d.steps[voice].load();
+    }
+    void setPatDrum(int machine, int pat, int voice, int mask) {
+        if (machine < 0 || machine > 1 || pat < 0 || pat >= kPatterns || voice < 0 || voice > D_COUNT) return;
+        DrumPattern& d = pat_[machine][pat];
+        if (voice == D_COUNT) d.accent.store(static_cast<uint16_t>(mask));
+        else d.steps[voice].store(static_cast<uint16_t>(mask));
+    }
+    /** Leeres Projekt: alle Patterns, Song, Loop, Sends, Klang-, Mix- und FX-Regler auf Ausgangszustand. */
+    void resetProject() {
+        for (auto& a : bassSteps_) for (auto& p : a) for (auto& s : p) s.store(packStep(false, false, false, 36));
+        for (auto& m : pat_) for (auto& p : m) p.clear();
+        for (auto& b : song_) for (auto& x : b) x.store(0);
+        static const float defPan[CH_COUNT] = {0.3f, 0.7f, 0.5f, 0.5f};
+        for (int r = 0; r < RACK_COUNT; ++r) {
+            selPat_[r].store(0); playPat_[r].store(0); stepLen_[r].store(16);
+            mute_[r].store(false); solo_[r].store(false);
+            pcfSend_[r].store(true); distSend_[r].store(false); compSend_[r].store(false);
+            delaySend_[r].store(0.f); gain_[r].store(0.8f); setPan(r, defPan[r]);
+        }
+        static const float b303[P303_COUNT] = {0.35f, 0.6f, 0.6f, 0.4f, 0.7f, 0.f, 0.5f, 0.8f};
+        for (auto& s : bass_) for (int i = 0; i < P303_COUNT; ++i) s.setParam(i, b303[i]);
+        for (int v = 0; v < D_COUNT; ++v) {
+            d808_.setParam(v, DP_LEVEL, 0.8f); d808_.setParam(v, DP_TUNE, 0.5f); d808_.setParam(v, DP_DECAY, 0.5f);
+            d909_.setParam(v, DP_LEVEL, 0.8f); d909_.setParam(v, DP_TUNE, 0.5f); d909_.setParam(v, DP_DECAY, 0.5f);
+        }
+        fx_.resetParams();
+        bpm_.store(124.f); shuffle_.store(0.f);
+        songMode_.store(false); loopOn_.store(false); loopStart_.store(0); loopLen_.store(1); songLen_.store(4);
+        setBar(0);
+    }
+    /** Eingebauter Demo-Track (setzt vorher alles zurueck). */
+    void loadDemoProject() { resetProject(); loadDemo(); }
+
+private:
+
     void fireStep() {
         const int64_t t = tick_;
         const int s16 = static_cast<int>(t % 16);

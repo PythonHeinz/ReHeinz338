@@ -83,6 +83,14 @@ object Native {
     external fun songBar(): Int
     external fun getDrumParam(machine: Int, voice: Int, id: Int): Float
     external fun getGain(ch: Int): Float
+
+    /** Beliebiges Pattern lesen/schreiben (Projekt speichern/laden). Drum: voice 0..10 = Schrittmaske, 11 = Accent-Maske. */
+    external fun getPatBass(bass: Int, pat: Int, step: Int): Int
+    external fun setPatBass(bass: Int, pat: Int, step: Int, packed: Int)
+    external fun getPatDrum(machine: Int, pat: Int, voice: Int): Int
+    external fun setPatDrum(machine: Int, pat: Int, voice: Int, mask: Int)
+    external fun resetProject()
+    external fun loadDemoProject()
 }
 
 /** 303-Schritt: Bit0 Gate, Bit1 Accent, Bit2 Slide, Bit8-14 MIDI-Note (wie packStep in engine.h). */

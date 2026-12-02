@@ -36,6 +36,7 @@ class Studio {
     var wall by mutableStateOf(false)          // Querformat: WAND statt FOKUS
     var zoom by mutableStateOf<Zoom?>(null)    // offenes Zoom-Panel der Wand
     var focus by mutableIntStateOf(0)          // 0..3 Racks, 4 FX
+    var showSet by mutableStateOf(false)       // SET-Dialog (Projekt)
     var songOpen by mutableStateOf(false)      // Song/Loop-Zeile der Transportleiste
     fun bump() { rev++ }
     /** Liest 'rev', damit der aufrufende Composable bei Aenderungen neu gezeichnet wird. */

@@ -340,6 +340,30 @@ int main(int argc, char** argv) {
         for (int n = 0; n < sr * 2 / 256; ++n) e.render(b.data(), 256);
         CHECK(e.songBar() == 5, "Takt-Sprung wirkt am naechsten Taktanfang");
     }
+    {
+        // Projekt: Init, Demo, Zugriff auf beliebige Patterns
+        rh::Engine e(sr);
+        e.selectPattern(rh::RACK_BASS_A, 9);
+        e.setBassStep(0, 2, rh::packStep(true, true, false, 50));
+        e.setSongPattern(3, 1, 7);
+        e.setLoop(true, 1, 2);
+        e.fx().set(rh::FX_DIST_ON, 1.f);
+        e.setDistSend(2, true);
+        CHECK(e.patBass(0, 9, 2) == rh::packStep(true, true, false, 50), "patBass liest beliebiges Pattern");
+        e.setPatDrum(1, 20, rh::D_BD, 0x1111);
+        e.setPatDrum(1, 20, rh::D_COUNT, 0x0001);
+        CHECK(e.patDrum(1, 20, rh::D_BD) == 0x1111 && e.patDrum(1, 20, rh::D_COUNT) == 1, "patDrum Schritt- und Accentmaske");
+        e.resetProject();
+        bool empty = true;
+        for (int p = 0; p < rh::kPatterns; ++p) {
+            for (int s = 0; s < 16; ++s) if (e.patBass(0, p, s) != rh::packStep(false, false, false, 36) || e.patBass(1, p, s) != rh::packStep(false, false, false, 36)) empty = false;
+            for (int m = 0; m < 2; ++m) for (int v = 0; v <= rh::D_COUNT; ++v) if (e.patDrum(m, p, v) != 0) empty = false;
+        }
+        CHECK(empty, "INIT: alle 32 Patterns leer");
+        CHECK(e.songPattern(3, 1) == 0 && !e.loopOn() && e.selectedPattern(0) == 0 && !e.distSend(2) && e.fx().get(rh::FX_DIST_ON) == 0.f && e.songLen() == 4, "INIT: Song, Loop, Sends, FX zurueck");
+        e.loadDemoProject();
+        CHECK(e.drumStep(1, rh::D_BD, 0) && e.bassStep(0, 0) != rh::packStep(false, false, false, 36), "DEMO laden");
+    }
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;
 }

@@ -35,6 +35,11 @@ public:
         delayLen_ = static_cast<int>(sr_ * 3.0f);
         dl_.assign(delayLen_, 0.f);
         dr_.assign(delayLen_, 0.f);
+        resetParams();
+    }
+
+    /** Alle Effekt-Parameter und PCF-Muster auf Werkseinstellung. */
+    void resetParams() {
         const float def[FX_COUNT] = {
             0.f, 0.5f, 0.4f, 0.5f, 0.6f,      // PCF aus
             0.f, 0.55f, 0.3f, 0.7f,           // Distortion aus

@@ -61,6 +61,10 @@ class MainActivity : ComponentActivity() {
 private fun ReHeinzApp() {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("ui", 0) }
+    if (!Project.bootDone) {
+        Project.bootDone = true
+        if (prefs.getString("start", "demo") == "init") Native.resetProject()
+    }
     val st = remember {
         Studio().apply {
             bpm = 124f
@@ -96,6 +100,7 @@ private fun ReHeinzApp() {
     }
     if (showUpdate) UpdateDialog { showUpdate = false }
     if (showExport) ExportDialog(st) { showExport = false }
+    if (st.showSet) SetDialog(st, prefs) { st.showSet = false }
 }
 
 /** Querformat: Transport oben; darunter WAND (ganze Maschine, Zoom-Panels) oder FOKUS (Rack-Leiste + ein Rack in voller Hoehe). */
@@ -213,7 +218,8 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
         }
         if (st.songOpen) {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Btn(HW.T.setBar, false, z, Modifier.width(40.dp), h = 26.dp) { Native.songFromSelection(st.bar); st.bump() }
+                Btn(HW.T.set, st.showSet, z, Modifier.width(40.dp), HW.C.ledAmber, 26.dp) { st.showSet = true }
+                Btn(HW.T.setBar, false, z, Modifier.width(46.dp), h = 26.dp) { Native.songFromSelection(st.bar); st.bump() }
                 Stepper(HW.T.songLen, "%02d".format(st.songLen), z, { st.songLen = (st.songLen - 1).coerceAtLeast(1); Native.setSongLen(st.songLen) }, { st.songLen = (st.songLen + 1).coerceAtMost(64); Native.setSongLen(st.songLen) })
                 Btn(HW.T.loop, st.loopOn, z, Modifier.width(48.dp), HW.C.ledAmber, 26.dp) { st.loopOn = !st.loopOn; applyLoop() }
                 Stepper(HW.T.start, "%02d".format(st.loopStart + 1), z, { st.loopStart = (st.loopStart - 1).coerceAtLeast(0); applyLoop() }, { st.loopStart = (st.loopStart + 1).coerceAtMost(63); applyLoop() })
@@ -322,5 +328,97 @@ private fun ExportDialog(st: Studio, onClose: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** SET: Projektverwaltung (Start-Verhalten, INIT, DEMO, Speichern/Laden in Music/ReHeinz338/Songs). */
+@Composable
+private fun SetDialog(st: Studio, prefs: android.content.SharedPreferences, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val z = HW.Transport
+    var start by remember { mutableStateOf(prefs.getString("start", "demo") ?: "demo") }
+    var name by remember { mutableStateOf("Song") }
+    var files by remember { mutableStateOf<List<Project.Entry>>(emptyList()) }
+    var sel by remember { mutableStateOf<String?>(null) }
+    var confirm by remember { mutableStateOf<String?>(null) }   // "init" | "demo" | "delete" | "load"
+    var status by remember { mutableStateOf("Songs liegen in Music/ReHeinz338/Songs und überleben jedes UPD.") }
+    fun refresh() { scope.launch { files = withContext(Dispatchers.IO) { try { Project.list(ctx) } catch (e: Exception) { emptyList() } } } }
+    LaunchedEffect(Unit) { refresh() }
+    val maxH = (LocalConfiguration.current.screenHeightDp * 0.62f).dp
+    HwDialog("SET", onClose, {
+        Column(Modifier.heightIn(max = maxH).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                DText("Start mit:")
+                Btn("LEER (Init)", start == "init", z, Modifier.weight(1f), HW.C.keyActive, 30.dp, fill = true) { start = "init"; prefs.edit().putString("start", "init").apply() }
+                Btn("DEMO", start == "demo", z, Modifier.weight(1f), HW.C.keyActive, 30.dp, fill = true) { start = "demo"; prefs.edit().putString("start", "demo").apply() }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Btn("INIT SONG", confirm == "init", z, Modifier.weight(1f), HW.C.ledRed, 32.dp) { confirm = "init" }
+                Btn("DEMO LADEN", confirm == "demo", z, Modifier.weight(1f), HW.C.ledAmber, 32.dp) { confirm = "demo" }
+            }
+            Silk(z)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.text.BasicTextField(
+                    name, { name = it.take(40) }, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = HW.C.dialogText, fontSize = (13 * HW.G.fontScale).sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(HW.C.dialogText),
+                    modifier = Modifier.weight(1f).height(32.dp).background(HW.C.shaft).padding(horizontal = 8.dp, vertical = 7.dp)
+                )
+                Btn("SPEICHERN", false, z, Modifier.width(96.dp), HW.C.ledGreen, 32.dp) {
+                    scope.launch {
+                        try {
+                            val json = Project.snapshot(st)
+                            val where = withContext(Dispatchers.IO) { Project.save(ctx, name, json) }
+                            status = "Gespeichert: $where"
+                            files = withContext(Dispatchers.IO) { Project.list(ctx) }
+                        } catch (e: Exception) { status = "Fehler beim Speichern: ${e.message}" }
+                    }
+                }
+            }
+            if (files.isEmpty()) DText("Noch keine gespeicherten Songs.")
+            for (f in files) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Btn(f.name.removeSuffix(".json"), sel == f.name, z, Modifier.weight(1f), HW.C.keyActive, 30.dp, fill = true) { sel = f.name; name = f.name.removeSuffix(".json") }
+                }
+            }
+            if (files.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Btn("LADEN", confirm == "load", z, Modifier.weight(1f), HW.C.ledGreen, 32.dp) { if (sel != null) confirm = "load" else status = "Erst einen Song antippen." }
+                Btn("LÖSCHEN", confirm == "delete", z, Modifier.weight(1f), HW.C.ledRed, 32.dp) { if (sel != null) confirm = "delete" else status = "Erst einen Song antippen." }
+            }
+            if (confirm != null) {
+                DText(when (confirm) {
+                    "init" -> "Alles leeren (32 Patterns, Song, Loop, Sends, Regler)? Nicht gespeicherte Änderungen gehen verloren."
+                    "demo" -> "Demo laden? Der aktuelle Stand wird überschrieben."
+                    "load" -> "„$sel“ laden? Der aktuelle Stand wird überschrieben."
+                    else -> "„$sel“ endgültig löschen?"
+                })
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Btn("JA", false, z, Modifier.weight(1f), HW.C.keyActive, 32.dp) {
+                        val what = confirm; confirm = null
+                        scope.launch {
+                            try {
+                                when (what) {
+                                    "init" -> { Project.init(st); status = "Leeres Projekt." }
+                                    "demo" -> { Project.demo(st); status = "Demo geladen." }
+                                    "load" -> {
+                                        val e = files.firstOrNull { it.name == sel }
+                                        if (e != null) { val txt = withContext(Dispatchers.IO) { Project.read(ctx, e) }; Project.restore(st, txt); status = "Geladen: ${e.name}" }
+                                    }
+                                    else -> {
+                                        val e = files.firstOrNull { it.name == sel }
+                                        if (e != null) { withContext(Dispatchers.IO) { Project.delete(ctx, e) }; sel = null; files = withContext(Dispatchers.IO) { Project.list(ctx) }; status = "Gelöscht." }
+                                    }
+                                }
+                            } catch (e: Exception) { status = "Fehler: ${e.message}" }
+                        }
+                    }
+                    Btn("NEIN", false, z, Modifier.weight(1f), h = 32.dp) { confirm = null }
+                }
+            }
+            DText(status)
+        }
+    }) {
+        Btn("Schließen", false, z, Modifier.width(90.dp), h = 34.dp) { onClose() }
     }
 }

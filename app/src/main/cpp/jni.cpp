@@ -337,4 +337,25 @@ JNIEXPORT jint JNICALL FN(songBar)(JNIEnv*, jobject) {
     return e ? e->songBar() : 0;
 }
 
+JNIEXPORT jint JNICALL FN(getPatBass)(JNIEnv*, jobject, jint bass, jint pat, jint step) {
+    auto* e = g.engine();
+    return e ? e->patBass(bass, pat, step) : 0;
+}
+JNIEXPORT void JNICALL FN(setPatBass)(JNIEnv*, jobject, jint bass, jint pat, jint step, jint packed) {
+    if (auto* e = g.engine()) e->setPatBass(bass, pat, step, packed);
+}
+JNIEXPORT jint JNICALL FN(getPatDrum)(JNIEnv*, jobject, jint machine, jint pat, jint voice) {
+    auto* e = g.engine();
+    return e ? e->patDrum(machine, pat, voice) : 0;
+}
+JNIEXPORT void JNICALL FN(setPatDrum)(JNIEnv*, jobject, jint machine, jint pat, jint voice, jint mask) {
+    if (auto* e = g.engine()) e->setPatDrum(machine, pat, voice, mask);
+}
+JNIEXPORT void JNICALL FN(resetProject)(JNIEnv*, jobject) {
+    if (auto* e = g.engine()) e->resetProject();
+}
+JNIEXPORT void JNICALL FN(loadDemoProject)(JNIEnv*, jobject) {
+    if (auto* e = g.engine()) e->loadDemoProject();
+}
+
 }  // extern "C"
