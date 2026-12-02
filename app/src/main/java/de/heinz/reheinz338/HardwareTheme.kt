@@ -304,11 +304,10 @@ object HW {
         val keyHeightPortrait: Dp = 36.dp
         val padLandscape: Dp = G.stepPadHeightDp.dp
         val padPortrait: Dp = 52.dp
-        val pad2Landscape: Dp = 48.dp
-        val pad2Portrait: Dp = 54.dp
-        const val d2KeyAspect = 0.9f            // Breite/Hoehe der DRUM-2-Tasten (nahe quadratisch)
+        val pad2Landscape: Dp = 38.dp
+        val pad2Portrait: Dp = 26.dp
         val numberStripHeight: Dp = 18.dp       // Ziffernleiste 1-16
-        val pad1Height: Dp = 50.dp
+        val pad1Height: Dp = 52.dp
         val titleBar: Dp = 14.dp
         val patternWidth: Dp = 104.dp
         val mixWidth: Dp = 100.dp

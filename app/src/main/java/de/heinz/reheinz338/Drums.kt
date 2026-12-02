@@ -194,7 +194,6 @@ fun Drum2Field(sel: Int, onSel: (Int) -> Unit, z: Zone, scroll: Boolean, modifie
     }
 }
 
-@Composable
 /** Quadratische 3D-Tastenkappe im vertieften Bett, schmaler LED-Schlitz im oberen Drittel (DRUM 2). */
 @Composable
 private fun KeyCap(on: Boolean, playhead: Boolean, modifier: Modifier, onClick: () -> Unit) {
@@ -240,7 +239,7 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
                 }
             }
             Column(Modifier.fillMaxWidth().well().padding(2.dp)) {
-                val rowMod = if (machine == 0) Modifier.fillMaxWidth().height(HW.S.pad1Height) else Modifier.fillMaxWidth()
+                val rowMod = Modifier.fillMaxWidth().height(if (machine == 0) HW.S.pad1Height else if (portrait) HW.S.pad2Portrait else HW.S.pad2Landscape)
                 Row(rowMod, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (s in 0 until 16) {
                         val on = if (voice < 0) Native.getDrumAccent(machine, s) else Native.getDrumStep(machine, voice, s)
@@ -252,7 +251,7 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
                             val g = HW.C.d1Group[s / 4]
                             Pad(on, cursor == s, false, "", g.copy(alpha = 0.75f), g, Modifier.weight(1f).fillMaxHeight(), HW.C.d1PadLed) { toggle() }
                         } else {
-                            KeyCap(on, cursor == s, Modifier.weight(1f).aspectRatio(HW.S.d2KeyAspect)) { toggle() }
+                            KeyCap(on, cursor == s, Modifier.weight(1f).fillMaxHeight()) { toggle() }
                         }
                     }
                 }

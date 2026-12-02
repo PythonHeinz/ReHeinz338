@@ -134,7 +134,7 @@ fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boo
         modifier.fillMaxWidth().height(HW.S.titleBar).background(color).padding(start = inset, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (leading != null) { leading(); Spacer(Modifier.width(6.dp)) }
+        if (leading != null) { leading(); androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp)) }
         Text(text, color = HW.C.titleText, fontSize = (HW.S.title * HW.G.fontScale).sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
         if (trailing != null) trailing()
         if (led != null) StatusWindow(led)
