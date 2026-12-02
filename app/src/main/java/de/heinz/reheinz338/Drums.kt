@@ -63,8 +63,8 @@ private fun VLine(z: Zone) {
  * sel = Spaltenindex (0 = AC) oder -1. scroll = feste Spaltenbreite, seitlich verschiebbar.
  */
 @Composable
-fun Drum1Field(sel: Int, onSel: (Int) -> Unit, z: Zone, scroll: Boolean, modifier: Modifier = Modifier) {
-    val kd = HW.G.drum1MiniKnobDp.dp
+fun Drum1Field(sel: Int, onSel: (Int) -> Unit, z: Zone, scroll: Boolean, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val kd = (HW.G.drum1MiniKnobDp * (if (compact) 0.62f else 1f)).dp
     val slotH = 38.dp
     val swH = 44.dp
     val mod = if (scroll) modifier.horizontalScroll(rememberScrollState()) else modifier
@@ -225,7 +225,7 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
     val fields: @Composable () -> Unit = {
         if (machine == 0) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Drum1Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth()) }
+                Box(Modifier.weight(1f)) { Drum1Field(sel, { sel = it }, z, false, Modifier.fillMaxWidth(), compact = portrait) }
                 val labels = HW.T.drum1Cols.drop(1) + HW.T.drum1Cols[0]
                 RotarySelector(labels, if (sel == 0) 11 else sel - 1, z) { i -> sel = if (i == 11) 0 else i + 1; val v = D1_COLS[sel].voice; if (v >= 0) Native.previewDrum(0, v) }
             }
@@ -257,9 +257,9 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
             }
         }
     }
-    if (machine == 1) {
-        // DRUM 2: Panel endet direkt unter den Step-Tastern, darunter Chassis
-        RackFrame(st, rack, portrait, z, HW.T.rackNames[rack], HW.C.drum2Head, chassisBelow = true, showTitle = false) {
+    if (machine == 1 || portrait) {
+        // DRUM 2 (und DRUM 1 im Hochformat): Panel endet direkt unter den Step-Tastern, darunter Chassis
+        RackFrame(st, rack, portrait, z, HW.T.rackNames[rack], if (machine == 1) HW.C.drum2Head else HW.C.steelFrame, chassisBelow = true, showTitle = false) {
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) { fields() }
             steps()
         }

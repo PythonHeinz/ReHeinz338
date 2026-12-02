@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -196,53 +197,89 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
     val z = HW.Transport
     val h = 32.dp
     fun applyLoop() { Native.setLoop(st.loopOn, st.loopStart, st.loopLen) }
-    Column(Modifier.fillMaxWidth().zoneBg(z).padding(horizontal = 4.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(if (portrait) 8.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
-            HFader(HW.T.shuffle, st.shuffle, 0f, z) { st.shuffle = it; Native.setShuffle(it) }
-            Stepper(HW.T.tempo, "%03d".format(st.bpm.toInt()), z,
-                { st.bpm = (st.bpm - 1f).coerceAtLeast(60f); Native.setBpm(st.bpm) },
-                { st.bpm = (st.bpm + 1f).coerceAtMost(180f); Native.setBpm(st.bpm) })
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Label(HW.T.patternLong, z.label)
-                    Led(!st.songMode, HW.C.ledGreen)
-                    Led(st.songMode, HW.C.ledAmber)
-                    Label(HW.T.songModeLong, z.label)
-                }
-                ToggleSwitch(st.songMode, z) { st.songMode = !st.songMode; Native.setSongMode(st.songMode) }
+    val kw = if (portrait) 22.dp else 24.dp
+    val fShuffle: @Composable () -> Unit = { HFader(HW.T.shuffle, st.shuffle, 0f, z) { st.shuffle = it; Native.setShuffle(it) } }
+    val fTempo: @Composable () -> Unit = {
+        Stepper(HW.T.tempo, "%03d".format(st.bpm.toInt()), z,
+            { st.bpm = (st.bpm - 1f).coerceAtLeast(60f); Native.setBpm(st.bpm) },
+            { st.bpm = (st.bpm + 1f).coerceAtMost(180f); Native.setBpm(st.bpm) })
+    }
+    val fMode: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(horizontalArrangement = Arrangement.spacedBy(if (portrait) 2.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(HW.T.patternLong, z.label, if (portrait) 7f else HW.G.silkscreenTextSize)
+                Led(!st.songMode, HW.C.ledGreen)
+                Led(st.songMode, HW.C.ledAmber)
+                Label(HW.T.songModeLong, z.label, if (portrait) 7f else HW.G.silkscreenTextSize)
             }
-            Row(Modifier.background(HW.C.shaft, RoundedCornerShape(4.dp)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                TransportKey(TKind.PLAY, z, Modifier.width(if (portrait) 36.dp else 28.dp), h) { st.playing = true; Native.setPlaying(true) }
-                TransportKey(TKind.REW, z, Modifier.width(if (portrait) 30.dp else 24.dp), h) { Native.setBar(0); st.bar = 0 }
-                TransportKey(TKind.STOP, z, Modifier.width(if (portrait) 30.dp else 24.dp), h) { st.playing = false; Native.setPlaying(false) }
-                TransportKey(TKind.FF, z, Modifier.width(if (portrait) 30.dp else 24.dp), h) { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
-                TransportKey(TKind.REC, z, Modifier.width(if (portrait) 30.dp else 24.dp), h) { onExport() }
-            }
-            Stepper(HW.T.bar, "%03d".format(st.bar + 1), z,
-                { val n = (st.bar - 1).coerceAtLeast(0); Native.setBar(n); st.bar = n },
-                { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n })
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Label(HW.T.loop, z.label)
-                    Led(st.loopOn, HW.C.ledGreen)
-                }
-                ToggleSwitch(st.loopOn, z) { st.loopOn = !st.loopOn; applyLoop() }
-            }
-            Stepper(HW.T.start, "%03d".format(st.loopStart + 1), z,
-                { st.loopStart = (st.loopStart - 1).coerceAtLeast(0); applyLoop() },
-                { st.loopStart = (st.loopStart + 1).coerceAtMost(63); applyLoop() }, wing = true)
-            Stepper(HW.T.length, "%03d".format(st.loopLen), z,
-                { st.loopLen = (st.loopLen - 1).coerceAtLeast(1); applyLoop() },
-                { st.loopLen = (st.loopLen + 1).coerceAtMost(64); applyLoop() }, wing = true)
+            ToggleSwitch(st.songMode, z) { st.songMode = !st.songMode; Native.setSongMode(st.songMode) }
         }
+    }
+    val fKeys: @Composable () -> Unit = {
+        Row(Modifier.background(HW.C.shaft, RoundedCornerShape(4.dp)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+            TransportKey(TKind.PLAY, z, Modifier.width(if (portrait) 26.dp else 28.dp), h) { st.playing = true; Native.setPlaying(true) }
+            TransportKey(TKind.REW, z, Modifier.width(kw), h) { Native.setBar(0); st.bar = 0 }
+            TransportKey(TKind.STOP, z, Modifier.width(kw), h) { st.playing = false; Native.setPlaying(false) }
+            TransportKey(TKind.FF, z, Modifier.width(kw), h) { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
+            TransportKey(TKind.REC, z, Modifier.width(kw), h) { onExport() }
+        }
+    }
+    val fBar: @Composable () -> Unit = {
+        Stepper(HW.T.bar, "%03d".format(st.bar + 1), z,
+            { val n = (st.bar - 1).coerceAtLeast(0); Native.setBar(n); st.bar = n },
+            { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n })
+    }
+    val fLoop: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(HW.T.loop, z.label)
+                Led(st.loopOn, HW.C.ledGreen)
+            }
+            ToggleSwitch(st.loopOn, z) { st.loopOn = !st.loopOn; applyLoop() }
+        }
+    }
+    val fStart: @Composable () -> Unit = {
+        Stepper(HW.T.start, "%03d".format(st.loopStart + 1), z,
+            { st.loopStart = (st.loopStart - 1).coerceAtLeast(0); applyLoop() },
+            { st.loopStart = (st.loopStart + 1).coerceAtMost(63); applyLoop() }, wing = true)
+    }
+    val fLen: @Composable () -> Unit = {
+        Stepper(HW.T.length, "%03d".format(st.loopLen), z,
+            { st.loopLen = (st.loopLen - 1).coerceAtLeast(1); applyLoop() },
+            { st.loopLen = (st.loopLen + 1).coerceAtMost(64); applyLoop() }, wing = true)
+    }
+    val fPlate: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.background(HW.C.plateBg, RoundedCornerShape(3.dp)).padding(horizontal = 4.dp, vertical = 2.dp)) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(HW.T.brand1, color = HW.C.plateText, fontSize = 10.sp, fontWeight = FontWeight.Bold, lineHeight = 12.sp)
-                Text(HW.T.brand2, color = HW.C.plateText, fontSize = 8.sp, fontWeight = FontWeight.Bold, lineHeight = 10.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (portrait) Canvas(Modifier.size(12.dp, 10.dp)) {
+                        val r = size.height * 0.28f
+                        for (i in 0..2) drawCircle(HW.C.plateText, r, androidx.compose.ui.geometry.Offset(r + i * (size.width - 2 * r) / 2f, size.height / 2f))
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(HW.T.brand1, color = HW.C.plateText, fontSize = 10.sp, fontWeight = FontWeight.Bold, lineHeight = 12.sp)
+                        Text(HW.T.brand2, color = HW.C.plateText, fontSize = 8.sp, fontWeight = FontWeight.Bold, lineHeight = 10.sp)
+                    }
+                }
             }
+            Btn(HW.T.menu, st.songOpen, z, Modifier.width(30.dp), HW.C.ledAmber, h) { st.songOpen = !st.songOpen }
         }
-        Btn(HW.T.menu, st.songOpen, z, Modifier.width(30.dp), HW.C.ledAmber, h) { st.songOpen = !st.songOpen }
+    }
+    Column(Modifier.fillMaxWidth().zoneBg(z).padding(horizontal = 4.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (portrait) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                fShuffle(); fTempo(); fMode(); fPlate()
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                fKeys(); fBar(); fLoop(); fStart(); fLen()
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    fShuffle(); fTempo(); fMode(); fKeys(); fBar(); fLoop(); fStart(); fLen()
+                }
+                fPlate()
+            }
         }
         if (st.songOpen) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
