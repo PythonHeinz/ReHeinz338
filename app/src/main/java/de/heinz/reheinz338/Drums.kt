@@ -173,7 +173,7 @@ fun Drum2Field(sel: Int, onSel: (Int) -> Unit, z: Zone, scroll: Boolean, modifie
                 Knob("", flamVal, 0.4f, HW.G.drum2MiniKnobDp.dp, z, KnobStyle.BLACK, LBL2, false, HW.C.d2Pointer, true) { flamVal = it; if (flamOn) Native.setFlam(it) }
             }
             Spacer(Modifier.weight(1f))
-            Box(Modifier.fillMaxWidth().padding(bottom = 2.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(bottom = 0.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(22.dp).background(HW.C.shaft, RoundedCornerShape(3.dp)).padding(2.dp).clickable { flamOn = !flamOn; Native.setFlam(if (flamOn) flamVal else 0f) }) {
                     Box(Modifier.fillMaxSize().background(HW.keyBrush(z, flamOn), RoundedCornerShape(2.dp)).border(1.dp, if (flamOn) HW.C.ledRed else HW.C.bevelShadow, RoundedCornerShape(2.dp)))
                 }

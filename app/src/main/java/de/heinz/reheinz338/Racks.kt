@@ -431,7 +431,7 @@ fun FxDelay(st: Studio, d: Dim) {
 fun FxDist(st: Studio, d: Dim) {
     val z = HW.Fx
     FxPanel(HW.T.dist, HW.C.fxTitle, Fx.DIST_ON, lvl = st.fxLvl[1]) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
             ScaleKnob(HW.T.amount, Native.getFx(Fx.DIST_DRIVE), 0.55f, d.knob, z, "0", "10") { Native.setFx(Fx.DIST_DRIVE, it) }
             ScaleKnob(HW.T.shape, Native.getFx(Fx.DIST_SHAPE), 0.3f, d.knob, z, "0", "10") { Native.setFx(Fx.DIST_SHAPE, it) }
         }

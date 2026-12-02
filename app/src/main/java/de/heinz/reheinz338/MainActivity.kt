@@ -173,9 +173,9 @@ private fun Stepper(label: String, text: String, z: Zone, onMinus: () -> Unit, o
             }
         } else Label(label, z.label)
         HRow(2.dp) {
-            Btn("-", false, z, Modifier.width(24.dp), h = 26.dp) { onMinus() }
+            Btn("-", false, z, Modifier.width(22.dp), h = 26.dp) { onMinus() }
             SevenSeg(text, 20.dp)
-            Btn("+", false, z, Modifier.width(24.dp), h = 26.dp) { onPlus() }
+            Btn("+", false, z, Modifier.width(22.dp), h = 26.dp) { onPlus() }
         }
     }
 }
@@ -197,7 +197,7 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
     val h = 32.dp
     fun applyLoop() { Native.setLoop(st.loopOn, st.loopStart, st.loopLen) }
     Column(Modifier.fillMaxWidth().zoneBg(z).padding(horizontal = 4.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(if (portrait) 8.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
             HFader(HW.T.shuffle, st.shuffle, 0f, z) { st.shuffle = it; Native.setShuffle(it) }
             Stepper(HW.T.tempo, "%03d".format(st.bpm.toInt()), z,
                 { st.bpm = (st.bpm - 1f).coerceAtLeast(60f); Native.setBpm(st.bpm) },
@@ -212,11 +212,11 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
                 ToggleSwitch(st.songMode, z) { st.songMode = !st.songMode; Native.setSongMode(st.songMode) }
             }
             Row(Modifier.background(HW.C.shaft, RoundedCornerShape(4.dp)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                TransportKey(TKind.PLAY, z, Modifier.width(36.dp), h) { st.playing = true; Native.setPlaying(true) }
-                TransportKey(TKind.REW, z, Modifier.width(30.dp), h) { Native.setBar(0); st.bar = 0 }
-                TransportKey(TKind.STOP, z, Modifier.width(30.dp), h) { st.playing = false; Native.setPlaying(false) }
-                TransportKey(TKind.FF, z, Modifier.width(30.dp), h) { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
-                TransportKey(TKind.REC, z, Modifier.width(30.dp), h) { onExport() }
+                TransportKey(TKind.PLAY, z, Modifier.width(if (portrait) 36.dp else 32.dp), h) { st.playing = true; Native.setPlaying(true) }
+                TransportKey(TKind.REW, z, Modifier.width(if (portrait) 30.dp else 26.dp), h) { Native.setBar(0); st.bar = 0 }
+                TransportKey(TKind.STOP, z, Modifier.width(if (portrait) 30.dp else 26.dp), h) { st.playing = false; Native.setPlaying(false) }
+                TransportKey(TKind.FF, z, Modifier.width(if (portrait) 30.dp else 26.dp), h) { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
+                TransportKey(TKind.REC, z, Modifier.width(if (portrait) 30.dp else 26.dp), h) { onExport() }
             }
             Stepper(HW.T.bar, "%03d".format(st.bar + 1), z,
                 { val n = (st.bar - 1).coerceAtLeast(0); Native.setBar(n); st.bar = n },
