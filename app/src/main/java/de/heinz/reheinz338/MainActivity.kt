@@ -212,7 +212,7 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
             }
         }
         if (st.songOpen) {
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.Bottom) {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Btn(HW.T.setBar, false, z, Modifier.width(40.dp), h = 26.dp) { Native.songFromSelection(st.bar); st.bump() }
                 Stepper(HW.T.songLen, "%02d".format(st.songLen), z, { st.songLen = (st.songLen - 1).coerceAtLeast(1); Native.setSongLen(st.songLen) }, { st.songLen = (st.songLen + 1).coerceAtMost(64); Native.setSongLen(st.songLen) })
                 Btn(HW.T.loop, st.loopOn, z, Modifier.width(48.dp), HW.C.ledAmber, 26.dp) { st.loopOn = !st.loopOn; applyLoop() }
