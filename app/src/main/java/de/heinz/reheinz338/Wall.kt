@@ -100,7 +100,7 @@ private fun WallRackContent(st: Studio, r: Int) {
     val kd = (HW.G.wallKnobDp * HW.G.wandScaleFactor).dp
     Column(Modifier.fillMaxSize().zoneBg(z).padding(3.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(HW.T.rackNames[r], color = z.label, fontSize = sp(HW.S.labelBig), fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(HW.T.rackNames[r], modifier = Modifier.padding(start = 5.dp), color = z.label, fontSize = sp(HW.S.labelBig), fontWeight = FontWeight.Bold, maxLines = 1)
             Canvas(Modifier.weight(1f).height(8.dp)) {
                 val cw = size.width / 16f
                 for (s in 0 until 16) {
@@ -139,14 +139,14 @@ private fun WallMix(st: Studio, r: Int, modifier: Modifier) {
         Fader("", Native.getGain(r), 0.8f, z, Modifier.fillMaxHeight().width(24.dp)) { Native.setGain(r, it) }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Btn(HW.T.mute, mute, z, Modifier.weight(1f).fillMaxHeight(), HW.C.ledRed, Dp.Unspecified) { Native.setMute(r, !mute); st.bump() }
-                Btn(HW.T.solo, solo, z, Modifier.weight(1f).fillMaxHeight(), HW.C.ledGreen, Dp.Unspecified) { Native.setSolo(r, !solo); st.bump() }
+                Btn(HW.T.mute, mute, z, Modifier.weight(1f).fillMaxHeight(), HW.C.ledRed, Dp.Unspecified, textSize = HW.G.wallKeyTextSize) { Native.setMute(r, !mute); st.bump() }
+                Btn(HW.T.solo, solo, z, Modifier.weight(1f).fillMaxHeight(), HW.C.ledGreen, Dp.Unspecified, textSize = HW.G.wallKeyTextSize) { Native.setSolo(r, !solo); st.bump() }
             }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Btn(HW.T.dist, dist, z, Modifier.weight(1f).fillMaxHeight(), HW.C.ledAmber, Dp.Unspecified) { Native.setDistSend(r, !dist); st.bump() }
-                Btn(HW.T.pcf, pcf, z, Modifier.weight(1f).fillMaxHeight(), HW.C.ledAmber, Dp.Unspecified) { Native.setPcfSend(r, !pcf); st.bump() }
+                Btn(HW.T.dist, dist, z, Modifier.weight(1f).fillMaxHeight(), HW.C.ledAmber, Dp.Unspecified, textSize = HW.G.wallKeyTextSize) { Native.setDistSend(r, !dist); st.bump() }
+                Btn(HW.T.pcf, pcf, z, Modifier.weight(1f).fillMaxHeight(), HW.C.ledAmber, Dp.Unspecified, textSize = HW.G.wallKeyTextSize) { Native.setPcfSend(r, !pcf); st.bump() }
             }
-            Btn(HW.T.comp, comp, z, Modifier.weight(1f).fillMaxWidth(), HW.C.ledAmber, Dp.Unspecified) { Native.setCompSend(r, !comp); st.bump() }
+            Btn(HW.T.comp, comp, z, Modifier.weight(1f).fillMaxWidth(), HW.C.ledAmber, Dp.Unspecified, textSize = HW.G.wallKeyTextSize) { Native.setCompSend(r, !comp); st.bump() }
         }
     }
 }
@@ -216,7 +216,7 @@ private fun ZoomOverlay(st: Studio, z: Zoom, rects: HashMap<Zoom, Rect>, areaPos
         ) {
             Row(Modifier.fillMaxWidth().background(zoomColor(z)).padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Spacer(Modifier.weight(1f))
-                for (t in Zoom.values()) Btn(zoomName(t), t == z, HW.Transport, Modifier.width(54.dp), HW.C.keyActive, 22.dp, fill = true) { st.zoom = t }
+                for (t in Zoom.values()) Btn(zoomName(t), t == z, HW.Transport, Modifier.width(62.dp), HW.C.keyActive, 22.dp, fill = true, textSize = 8.5f) { st.zoom = t }
                 Btn(HW.T.close, false, HW.Transport, Modifier.width(30.dp), h = 22.dp) { st.zoom = null }
             }
             Column(Modifier.padding(6.dp).then(if (z == Zoom.FX) Modifier.weight(1f) else Modifier)) {

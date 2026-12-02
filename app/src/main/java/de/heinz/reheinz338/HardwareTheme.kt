@@ -235,9 +235,10 @@ object HW {
         const val zoomKnobDp = 44f          // Regler im Zoom-Panel (Bass, FX)
         const val zoomDrumKnobDp = 34f      // Regler im Drum-Zoom-Panel
         const val wallPatternDp = 128f      // Breite der Pattern-Spalte in der Wand
-        const val wallMixDp = 100f          // Breite des MIX-Streifens in der Wand
+        const val wallMixDp = 110f          // Breite des MIX-Streifens in der Wand
         const val wallFxDp = 150f           // Breite des FX-Blocks in der Wand
         const val wallKnobDp = 20f          // Mini-Regler in der Wand
+        const val wallKeyTextSize = 7.5f    // Tastertext in den MIX-Streifen der Wand (sp)
         const val titleInsetDp = 14f        // Einzug der Titelbalken (Schrauben)
         const val railWidthDp = 84f         // Rack-Leiste im FOKUS Querformat
         const val silkscreenTextSize = 8.5f // Siebdruck-Beschriftung (sp)

@@ -236,7 +236,7 @@ fun SevenSeg(text: String, height: Dp) {
 
 /** Kompakter 3D-Taster in dunklem Schacht. Zustand 'on' = gedrueckt + LED-Punkt in 'onColor'; fill = Taster ganz einfaerben (Reiter, Auswahl). */
 @Composable
-fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, onColor: Color = HW.C.keyActive, h: Dp = HW.S.keyHeight, fill: Boolean = false, onClick: () -> Unit) {
+fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, onColor: Color = HW.C.keyActive, h: Dp = HW.S.keyHeight, fill: Boolean = false, textSize: Float = HW.S.key.toFloat(), onClick: () -> Unit) {
     val inset = HW.G.buttonInsetPadding.dp
     val outer = if (h.isSpecified) modifier.height(h) else modifier
     Box(outer.background(HW.C.shaft, RoundedCornerShape(3.dp)).clickable(onClick = onClick).padding(inset)) {
@@ -247,7 +247,7 @@ fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, on
                 .border(HW.G.bevelWidthDp.dp, if (on) HW.C.bevelShadow else HW.C.bevelLight, keyShape),
             contentAlignment = Alignment.Center
         ) {
-            Text(text, color = if (fill && on) HW.C.titleText else zone.keyText, fontSize = (HW.S.key * HW.G.fontScale).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 1.dp))
+            Text(text, color = if (fill && on) HW.C.titleText else zone.keyText, fontSize = (textSize * HW.G.fontScale).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 1.dp))
             if (!fill) Box(Modifier.align(if (h.isSpecified && h >= 26.dp) Alignment.TopCenter else Alignment.TopEnd).padding(top = 1.5.dp, end = if (h.isSpecified && h >= 26.dp) 0.dp else 2.dp)) { LedDot(on, onColor) }
         }
     }

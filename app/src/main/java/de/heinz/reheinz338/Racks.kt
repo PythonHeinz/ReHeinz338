@@ -50,7 +50,7 @@ fun dimFor(portrait: Boolean) =
     else Dim(HW.S.knobLandscape, HW.S.keyHeight, HW.S.ledSeg, HW.S.padLandscape, 15, 84.dp, 44.dp)
 
 fun fxDim(portrait: Boolean) =
-    if (portrait) Dim(40.dp, HW.S.keyHeightPortrait, HW.S.ledSegBig, HW.S.padPortrait, 15, 78.dp, 52.dp)
+    if (portrait) Dim(36.dp, 30.dp, 24.dp, HW.S.padPortrait, 15, 62.dp, 44.dp)
     else Dim(28.dp, HW.S.keyHeight, HW.S.ledSeg, HW.S.padLandscape, 15, 56.dp, 40.dp)
 
 fun zoomDim(knobScale: Float = 1f) =
@@ -440,15 +440,18 @@ fun FxTower(st: Studio, portrait: Boolean) {
     }
 }
 
-/** Effekte zweispaltig (Querformat FOKUS und Zoom-Panel). */
+/** Effekte dreispaltig (Querformat FOKUS und Zoom-Panel): [MASTER, DELAY] [PCF] [DIST, COMP]. */
 @Composable
 fun FxColumns(st: Studio, d: Dim, modifier: Modifier) {
     Row(modifier.background(HW.C.steelFrame), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FxMaster(st, d); FxPcf(d)
+            FxMaster(st, d); FxDelay(d)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FxDelay(d); FxDist(d); FxComp(st, d)
+            FxPcf(d)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FxDist(d); FxComp(st, d)
         }
     }
 }
