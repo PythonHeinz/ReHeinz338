@@ -122,6 +122,8 @@ public:
     }
     bool drumAccentStep(int machine, int step) const { return (pat_[machine & 1][selPat_[2 + (machine & 1)].load()].accent.load() >> step) & 1; }
     void setDrumParam(int machine, int voice, int id, float v) { if (machine == 0) d808_.setParam(voice, id, v); else d909_.setParam(voice, id, v); }
+    void setDrumAlt(int voice, bool on) { d808_.setAlt(voice, on); }
+    bool drumAlt(int voice) const { return d808_.alt(voice); }
     float drumParam(int machine, int voice, int id) const { return machine == 0 ? d808_.param(voice, id) : d909_.param(voice, id); }
 
     // Pattern-Auswahl wirkt im Pattern-Modus am Anfang des Racks-Durchlaufs; steht der Takt, sofort.
@@ -339,7 +341,7 @@ public:
         static const float b303[P303_COUNT] = {0.35f, 0.6f, 0.6f, 0.4f, 0.7f, 0.f, 0.5f, 0.8f};
         for (auto& s : bass_) for (int i = 0; i < P303_COUNT; ++i) s.setParam(i, b303[i]);
         for (int v = 0; v < D_COUNT; ++v) {
-            d808_.setParam(v, DP_LEVEL, 0.8f); d808_.setParam(v, DP_TUNE, 0.5f); d808_.setParam(v, DP_DECAY, 0.5f);
+            d808_.setParam(v, DP_LEVEL, 0.8f); d808_.setParam(v, DP_TUNE, 0.5f); d808_.setParam(v, DP_DECAY, 0.5f); d808_.setParam(v, DP_SNAPPY, 0.5f); d808_.setAlt(v, false);
             d909_.setParam(v, DP_LEVEL, 0.8f); d909_.setParam(v, DP_TUNE, 0.5f); d909_.setParam(v, DP_DECAY, 0.5f);
         }
         fx_.resetParams();

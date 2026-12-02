@@ -16,6 +16,7 @@ public:
             setParam(v, DP_LEVEL, 0.8f);
             setParam(v, DP_TUNE, 0.5f);
             setParam(v, DP_DECAY, 0.5f);
+            setParam(v, DP_SNAPPY, 0.5f);
         }
         hpSd_.highpass(sr_, 2200.f, 0.7f);
         hpCy_.highpass(sr_, 6000.f, 0.7f);

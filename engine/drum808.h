@@ -8,7 +8,7 @@
 namespace rh {
 
 enum Drum808Voice { D_BD = 0, D_SD, D_LT, D_MT, D_HT, D_RS, D_CP, D_CB, D_CY, D_OH, D_CH, D_COUNT };
-enum DrumParam { DP_LEVEL = 0, DP_TUNE, DP_DECAY, DP_COUNT };
+enum DrumParam { DP_LEVEL = 0, DP_TUNE, DP_DECAY, DP_SNAPPY, DP_COUNT };  // SNAPPY: nur Snare (Rauschanteil)
 
 class Drum808 {
 public:
@@ -18,7 +18,10 @@ public:
             setParam(v, DP_LEVEL, 0.8f);
             setParam(v, DP_TUNE, 0.5f);
             setParam(v, DP_DECAY, 0.5f);
+            setParam(v, DP_SNAPPY, 0.5f);
+            alt_[v].store(false);
         }
+        hpMa_.highpass(sr_, 5200.f, 0.7f);
         hpCy_.highpass(sr_, 7000.f, 0.7f);
         hpOh_.highpass(sr_, 7000.f, 0.7f);
         hpCh_.highpass(sr_, 8000.f, 0.7f);
@@ -32,6 +35,11 @@ public:
         params_[voice][id].store(std::min(1.f, std::max(0.f, v)), std::memory_order_relaxed);
     }
     float param(int voice, int id) const { return params_[voice][id].load(std::memory_order_relaxed); }
+
+    /** Umschalter: LT/MT/HT -> Congas (LC/MC/HC), RS -> Claves (CL), CP -> Maracas (MA). Andere Stimmen ignorieren ihn. */
+    static bool hasAlt(int voice) { return voice == D_LT || voice == D_MT || voice == D_HT || voice == D_RS || voice == D_CP; }
+    void setAlt(int voice, bool on) { if (hasAlt(voice)) alt_[voice].store(on); }
+    bool alt(int voice) const { return voice >= 0 && voice < D_COUNT && alt_[voice].load(); }
 
     // vel 0..1 (Accent erhoeht die Lautstaerke)
     void trigger(int voice, float vel) {
@@ -59,6 +67,32 @@ public:
             const float tune = param(v, DP_TUNE);
             const float dec = param(v, DP_DECAY);
             float s = 0.f;
+            if (alt_[v].load(std::memory_order_relaxed)) {
+                if (v == D_LT || v == D_MT || v == D_HT) {
+                    // Conga: gedaempfter Sinus mit kurzem Pitch-Drop
+                    const float baseHz = v == D_LT ? 165.f : (v == D_MT ? 250.f : 370.f);
+                    const float f = baseHz * (0.8f + tune * 0.4f) * (1.f + 0.22f * env2_[v]);
+                    env2_[v] *= decayCoef(sr_, 0.02f);
+                    ph_[v] += f / sr_;
+                    if (ph_[v] >= 1.f) ph_[v] -= 1.f;
+                    env_[v] *= decayCoef(sr_, 0.1f + dec * 0.2f);
+                    s = std::sin(2.f * kPi * ph_[v]) * env_[v];
+                } else if (v == D_RS) {
+                    // Claves: kurzer hoher Sinus-Ping
+                    ph_[v] += 2500.f * (0.8f + tune * 0.4f) / sr_;
+                    if (ph_[v] >= 1.f) ph_[v] -= 1.f;
+                    env_[v] *= decayCoef(sr_, 0.012f + dec * 0.01f);
+                    s = std::sin(2.f * kPi * ph_[v]) * env_[v];
+                } else {
+                    // Maracas: hochpass-gefiltertes Rauschen, knackiger Anstieg
+                    ++age_[v];
+                    const float attack = std::min(1.f, age_[v] / (0.003f * sr_));
+                    env_[v] *= decayCoef(sr_, 0.03f + dec * 0.04f);
+                    s = hpMa_.process(noise) * env_[v] * attack * 1.4f;
+                }
+                sum += s * lvl;
+                continue;
+            }
             switch (v) {
                 case D_BD: {
                     // Sub-Sinus mit schnellem Pitch-Abfall, laengerer Ausklang, kaum Rauschen
@@ -83,7 +117,7 @@ public:
                     env_[v] *= decayCoef(sr_, 0.06f + dec * 0.1f);
                     env2_[v] *= decayCoef(sr_, 0.1f + dec * 0.22f);  // Snappy
                     const float body = (std::sin(2.f * kPi * ph_[v]) + 0.5f * std::sin(2.f * kPi * ph2_[v])) * env_[v];
-                    s = body * 0.8f + hpSd_.process(noise) * env2_[v] * 1.2f;
+                    s = body * 0.8f + hpSd_.process(noise) * env2_[v] * (0.4f + 1.6f * param(v, DP_SNAPPY));
                     break;
                 }
                 case D_LT:
@@ -165,7 +199,8 @@ private:
     float env_[D_COUNT] = {}, env2_[D_COUNT] = {}, ph_[D_COUNT] = {}, ph2_[D_COUNT] = {}, vel_[D_COUNT] = {};
     int age_[D_COUNT] = {};
     float mph_[6] = {}, metalOut_ = 0.f, hpClick_ = 0.f;
-    Biquad hpCy_, hpOh_, hpCh_, hpSd_, bpCp_, bpCb_;
+    Biquad hpCy_, hpOh_, hpCh_, hpSd_, hpMa_, bpCp_, bpCb_;
+    std::atomic<bool> alt_[D_COUNT];
     Rng rng_;
 };
 

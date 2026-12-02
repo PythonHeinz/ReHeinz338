@@ -91,6 +91,9 @@ object Native {
     external fun setPatDrum(machine: Int, pat: Int, voice: Int, mask: Int)
     external fun setAccentLevel(v: Float)
     external fun getAccentLevel(): Float
+    /** DRUM 1: 0 LT/LC, 1 MT/MC, 2 HT/HC (Stimmen 2..4), RS/CL (5), CP/MA (6): true = Alternativ-Stimme. */
+    external fun setDrumAlt(voice: Int, on: Boolean)
+    external fun getDrumAlt(voice: Int): Boolean
     external fun resetProject()
     external fun loadDemoProject()
 }

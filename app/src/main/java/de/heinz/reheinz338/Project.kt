@@ -59,7 +59,8 @@ object Project {
         })
         o.put("drums", JSONArray().also { a ->
             for (m in 0 until 2) a.put(JSONObject().apply {
-                put("params", JSONArray().also { pa -> for (v in 0 until DRUM_VOICES) pa.put(farr(3) { i -> Native.getDrumParam(m, v, i) }) })
+                if (m == 0) put("alt", iarr(DRUM_VOICES) { v -> if (Native.getDrumAlt(v)) 1 else 0 })
+                put("params", JSONArray().also { pa -> for (v in 0 until DRUM_VOICES) pa.put(farr(4) { i -> Native.getDrumParam(m, v, i) }) })
                 put("pats", JSONArray().also { pa -> for (p in 0 until 32) pa.put(iarr(DRUM_VOICES + 1) { v -> Native.getPatDrum(m, p, v) }) })
             })
         })
@@ -101,10 +102,11 @@ object Project {
         val drums = o.getJSONArray("drums")
         for (m in 0 until 2) {
             val dobj = drums.getJSONObject(m)
+            if (m == 0) dobj.optJSONArray("alt")?.let { a -> for (v in 0 until minOf(DRUM_VOICES, a.length())) Native.setDrumAlt(v, a.getInt(v) == 1) }
             val pr = dobj.getJSONArray("params")
             for (v in 0 until minOf(DRUM_VOICES, pr.length())) {
                 val row = pr.getJSONArray(v)
-                for (i in 0 until minOf(3, row.length())) Native.setDrumParam(m, v, i, row.getDouble(i).toFloat())
+                for (i in 0 until minOf(4, row.length())) Native.setDrumParam(m, v, i, row.getDouble(i).toFloat())
             }
             val pats = dobj.getJSONArray("pats")
             for (p in 0 until minOf(32, pats.length())) {

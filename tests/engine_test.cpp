@@ -364,6 +364,33 @@ int main(int argc, char** argv) {
         e.loadDemoProject();
         CHECK(e.drumStep(1, rh::D_BD, 0) && e.bassStep(0, 0) != rh::packStep(false, false, false, 36), "DEMO laden");
     }
+    {
+        // DRUM 1: Alternativ-Stimmen (Congas, Claves, Maracas) und Snappy
+        for (int v : {rh::D_LT, rh::D_MT, rh::D_HT, rh::D_RS, rh::D_CP}) {
+            float peaks[2] = {0, 0};
+            for (int alt = 0; alt < 2; ++alt) {
+                rh::Engine e(sr);
+                e.resetProject();
+                e.setDrumAlt(v, alt == 1);
+                e.setDrumStep(0, v, 0, true);
+                e.setPlaying(true);
+                std::vector<float> b(512);
+                bool finite = true;
+                for (int n = 0; n < sr / 256; ++n) {
+                    e.render(b.data(), 256);
+                    for (float x : b) { if (!std::isfinite(x)) finite = false; peaks[alt] = std::max(peaks[alt], std::fabs(x)); }
+                }
+                CHECK(finite, "Alt-Stimme: Ausgabe endlich");
+            }
+            CHECK(peaks[0] > 0.01f && peaks[1] > 0.01f, "Alt-Stimme: nicht stumm");
+        }
+        rh::Engine e(sr);
+        e.setDrumAlt(rh::D_BD, true);
+        CHECK(!e.drumAlt(rh::D_BD), "Umschalter nur fuer LT/MT/HT/RS/CP");
+        e.setDrumAlt(rh::D_CP, true);
+        e.resetProject();
+        CHECK(!e.drumAlt(rh::D_CP), "INIT setzt Umschalter zurueck");
+    }
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;
 }

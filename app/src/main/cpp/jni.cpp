@@ -366,4 +366,12 @@ JNIEXPORT jfloat JNICALL FN(getAccentLevel)(JNIEnv*, jobject) {
     return e ? e->accentLevel01() : 1.f;
 }
 
+JNIEXPORT void JNICALL FN(setDrumAlt)(JNIEnv*, jobject, jint voice, jboolean on) {
+    if (auto* e = g.engine()) e->setDrumAlt(voice, on);
+}
+JNIEXPORT jboolean JNICALL FN(getDrumAlt)(JNIEnv*, jobject, jint voice) {
+    auto* e = g.engine();
+    return e ? e->drumAlt(voice) : false;
+}
+
 }  // extern "C"
