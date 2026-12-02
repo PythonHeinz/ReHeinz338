@@ -369,8 +369,6 @@ fun HRow(spacing: Dp = 4.dp, content: @Composable RowScope.() -> Unit) {
 private val WHITE_SEMI = intArrayOf(0, 2, 4, 5, 7, 9, 11)
 private fun hasBlackAfter(i: Int, whites: Int) = i < whites - 1 && (i % 7) in setOf(0, 1, 3, 4, 5)
 
-/** Klaviertastatur: 'whites' weisse Tasten ab 'baseNote' (C). 'active' = hervorgehobene MIDI-Note oder -1. */
-@Composable
 private val BLACK_AFTER = setOf(0, 1, 3, 4, 5)   // C#, D#, F#, G#, A# nach Taste 1,2,4,5,6
 
 /**
