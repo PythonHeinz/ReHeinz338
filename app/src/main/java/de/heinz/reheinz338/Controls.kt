@@ -127,6 +127,7 @@ fun HFader(label: String, value: Float, def: Float, zone: Zone, modifier: Modifi
     LaunchedEffect(value) { state.floatValue = value }
     var v by state
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (label.isNotEmpty()) Label(label, zone.label)
         Canvas(
             Modifier.size(64.dp, 24.dp)
                 .pointerInput(Unit) {
@@ -139,17 +140,15 @@ fun HFader(label: String, value: Float, def: Float, zone: Zone, modifier: Modifi
         ) {
             val capW = 12.dp.toPx()
             val travel = size.width - capW
-            for (i in 0..9) {
-                val tx = capW / 2f + travel * i / 9f
-                drawLine(zone.tick, Offset(tx, 0f), Offset(tx, 3.dp.toPx()), 1.2f)
-                drawLine(zone.tick, Offset(tx, size.height - 3.dp.toPx()), Offset(tx, size.height), 1.2f)
+            for (i in 0..8) {
+                val tx = capW / 2f + travel * i / 8f
+                drawLine(zone.tick, Offset(tx, 0f), Offset(tx, 4.dp.toPx()), 1.2f)
             }
             drawRoundRect(HW.C.faderSlot, Offset(0f, size.height / 2f - 2f), Size(size.width, 4f), CornerRadius(2f))
             val x = travel * v
             drawRect(HW.C.faderCap, Offset(x, 5.dp.toPx()), Size(capW, size.height - 10.dp.toPx()))
             drawLine(HW.C.faderCapLine, Offset(x + capW / 2f, 1f), Offset(x + capW / 2f, size.height - 1f), 1.5f)
         }
-        if (label.isNotEmpty()) Label(label, zone.label)
     }
 }
 

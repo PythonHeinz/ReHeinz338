@@ -131,6 +131,10 @@ object HW {
         val bevelLight = Color(0x55FFFFFF)
         val bevelShadow = Color(0xCC000000)
         val shaft = Color(0xFF14161A)
+        val plateBg = Color(0xFF1B1E22)       // Namensschild der Transportleiste
+        val plateText = Color(0xFFC9CED4)
+        val sysKeyBg = Color(0xFF15171A)      // schwarze Systemtasten
+        val sysKeyEdge = Color(0xFF3A3F45)
         val wellFill = Color(0xFF1A1C20)
         val grainLight = Color(0x0EFFFFFF)
         val grainDark = Color(0x38000000)
@@ -199,6 +203,13 @@ object HW {
         const val songLen = "SONG"
         const val update = "UPD"
         const val songMenu = "SONG ▾"
+        const val songEdit = "SONG\nEDIT"
+        const val setMods = "SET /\nMODS"
+        const val patternLong = "PATTERN"
+        const val songModeLong = "SONG MODE"
+        const val brand1 = "ReHeinz"
+        const val brand2 = "RH-338"
+        const val menu = "≡"
         const val wall = "WAND"
         const val focus = "FOKUS"
         const val close = "×"

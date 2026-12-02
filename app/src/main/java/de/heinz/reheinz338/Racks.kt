@@ -46,6 +46,7 @@ class Studio {
     var zoom by mutableStateOf<Zoom?>(null)    // offenes Zoom-Panel der Wand
     var focus by mutableIntStateOf(0)          // 0..3 Racks, 4 FX
     var showSet by mutableStateOf(false)       // SET-Dialog (Projekt)
+    var songEdit by mutableStateOf(false)      // SONG-EDIT-Feld (TAKT, Songlänge)
     var songOpen by mutableStateOf(false)      // Song/Loop-Zeile der Transportleiste
     fun bump() { rev++ }
     /** Liest 'rev', damit der aufrufende Composable bei Aenderungen neu gezeichnet wird. */
