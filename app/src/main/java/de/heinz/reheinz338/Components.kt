@@ -369,21 +369,23 @@ private fun hasBlackAfter(i: Int, whites: Int) = i < whites - 1 && (i % 7) in se
 
 /** Klaviertastatur: 'whites' weisse Tasten ab 'baseNote' (C). 'active' = hervorgehobene MIDI-Note oder -1. */
 @Composable
-fun Piano(baseNote: Int, whites: Int, active: Int, modifier: Modifier, onKey: (Int) -> Unit) {
+fun Piano(baseNote: Int, whites: Int, lit: Int, litColor: Color, modifier: Modifier, onKey: (Int) -> Unit) {
     val cb by rememberUpdatedState(onKey)
     fun whiteNote(i: Int) = baseNote + (i / 7) * 12 + WHITE_SEMI[i % 7]
     Canvas(
         modifier.well(HW.C.pianoWell).padding(2.dp).pointerInput(baseNote, whites) {
+            // Nur der silberne Stiel (grosszuegig) loest aus
             detectTapGestures { o ->
                 val w = size.width / whites.toFloat()
+                val h = size.height.toFloat()
                 var hit = -1
-                if (o.y < size.height * 0.62f) {
-                    for (i in 0 until whites) {
-                        if (hasBlackAfter(i, whites) && kotlin.math.abs(o.x - (i + 1) * w) < w * 0.3f) { hit = whiteNote(i) + 1; break }
-                    }
+                for (i in 0 until whites) {
+                    if (hasBlackAfter(i, whites) && kotlin.math.abs(o.x - (i + 1) * w) <= w * 0.24f && o.y in h * 0.62f * 0.12f..h * 0.62f * 0.96f) { hit = whiteNote(i) + 1; break }
                 }
-                if (hit < 0) hit = whiteNote((o.x / w).toInt().coerceIn(0, whites - 1))
-                cb(hit)
+                if (hit < 0) for (i in 0 until whites) {
+                    if (kotlin.math.abs(o.x - (i + 0.5f) * w) <= w * 0.24f && o.y >= h * 0.58f) { hit = whiteNote(i); break }
+                }
+                if (hit >= 0) cb(hit)
             }
         }
     ) {
@@ -391,20 +393,23 @@ fun Piano(baseNote: Int, whites: Int, active: Int, modifier: Modifier, onKey: (I
         val h = this.size.height
         val cr = HW.G.pianoKeyCornerDp.dp.toPx()
         val stemW = HW.G.pianoStemWidthDp.dp.toPx()
-        fun key(x: Float, kw: Float, kh: Float, col: Color, on: Boolean, stemColor: Color, black: Boolean = false) {
+        fun key(x: Float, kw: Float, kh: Float, base: Color, on: Boolean, stemColor: Color, black: Boolean = false) {
+            val col = if (on) androidx.compose.ui.graphics.lerp(base, litColor, if (black) 0.5f else 0.4f) else base
             val p = androidx.compose.ui.graphics.Path().apply {
                 addRoundRect(androidx.compose.ui.geometry.RoundRect(x, 0f, x + kw, kh, CornerRadius(0f), CornerRadius(0f), CornerRadius(cr), CornerRadius(cr)))
             }
             drawPath(p, col)
             val cx = x + kw / 2f
-            val ly = if (black) kh * 0.26f else kh * 0.64f
-            drawCircle(if (on) HW.C.ledAmber else HW.C.ledOffDark, 2.4.dp.toPx(), Offset(cx, ly))
-            drawCircle(HW.C.knobSilverBottom, 2.4.dp.toPx(), Offset(cx, ly), style = Stroke(1f))
-            drawRect(Brush.horizontalGradient(listOf(HW.C.knobSilverBottom, HW.C.knobSilverTop, HW.C.knobSilverBottom), cx - stemW / 2f, cx + stemW / 2f), Offset(cx - stemW / 2f, if (black) kh * 0.38f else kh * 0.70f), Size(stemW, if (black) kh * 0.42f else kh * 0.24f))
+            val ly = if (black) kh * 0.22f else kh * 0.62f
+            drawCircle(if (on) litColor else HW.C.ledOffDark, 2.6.dp.toPx(), Offset(cx, ly))
+            drawCircle(HW.C.knobSilverBottom, 2.6.dp.toPx(), Offset(cx, ly), style = Stroke(1f))
+            val sy = if (black) kh * 0.40f else kh * 0.70f
+            val sh = if (black) kh * 0.42f else kh * 0.24f
+            drawRect(Brush.horizontalGradient(listOf(HW.C.knobSilverBottom, HW.C.knobSilverTop, HW.C.knobSilverBottom), cx - stemW / 2f, cx + stemW / 2f), Offset(cx - stemW / 2f, sy), Size(stemW, sh))
         }
-        for (i in 0 until whites) key(i * w + 1f, w - 2f, h, if (whiteNote(i) == active) HW.C.pianoActive else HW.C.pianoWhite, whiteNote(i) == active, HW.C.knobSilverTop)
+        for (i in 0 until whites) key(i * w + 1f, w - 2f, h, HW.C.pianoWhite, whiteNote(i) == lit, HW.C.knobSilverTop)
         for (i in 0 until whites) if (hasBlackAfter(i, whites))
-            key((i + 1) * w - w * 0.3f, w * 0.6f, h * 0.62f, if (whiteNote(i) + 1 == active) HW.C.pianoActive else HW.C.pianoBlack, whiteNote(i) + 1 == active, HW.C.knobSilverTop, true)
+            key((i + 1) * w - w * 0.3f, w * 0.6f, h * 0.62f, HW.C.pianoBlack, whiteNote(i) + 1 == lit, HW.C.knobSilverTop, true)
     }
 }
 

@@ -157,10 +157,10 @@ fun MixStrip(st: Studio, ch: Int, portrait: Boolean, modifier: Modifier) {
 /** Rack als durchgehende Frontplatte: PATTERN | Inhalt | MIX (Querformat) bzw. PATTERN und MIX oben, Inhalt darunter (Hochformat).
  *  Trennung nur ueber feine Linien, vier Schrauben in den Ecken. */
 @Composable
-fun RackFrame(st: Studio, rack: Int, portrait: Boolean, zone: Zone, name: String, nameColor: Color, content: @Composable ColumnScope.() -> Unit) {
+fun RackFrame(st: Studio, rack: Int, portrait: Boolean, zone: Zone, name: String, nameColor: Color, titleTrailing: (@Composable RowScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val body: @Composable (Modifier) -> Unit = { m ->
         Column(m.zoneBg(zone), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            TitleBar(name, nameColor)
+            TitleBar(name, nameColor, trailing = titleTrailing)
             Column(Modifier.weight(1f).fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
         }
     }
@@ -205,41 +205,57 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
     st.track()
     val d = dimFor(portrait)
     val z = HW.Bass
+    val base = 36                       // Klaviatur C..C = 36..48
     var sel by remember { mutableIntStateOf(0) }
-    var base by remember { mutableIntStateOf(36) }
-    val cur = BassStep.unpack(Native.getBassStep(b, sel))
-    fun put(n: BassStep) { Native.setBassStep(b, sel, n.pack()); st.bump() }
+    var pend by remember { mutableIntStateOf(0) }   // Oktavmarke fuer neue Noten (-1/0/+1)
     val cursor = st.rackStep[b]
-    RackFrame(st, b, portrait, z, HW.T.rackNames[b], HW.C.steelFrame) {
-        StepGrid(if (portrait) 2 else 1, d.pad) { s ->
-            val x = BassStep.unpack(Native.getBassStep(b, s))
-            Pad(x.gate, cursor == s, sel == s, if (x.gate) noteName(x.note) else "", HW.C.bassPadOff, HW.C.bassPadOn, Modifier.weight(1f).fillMaxHeight()) {
-                if (sel == s) put(x.copy(gate = !x.gate)) else sel = s
+    val ed = if (st.playing && cursor >= 0) cursor else sel
+    val cur = BassStep.unpack(Native.getBassStep(b, ed))
+    fun octOf(n: Int) = if (n < base) -1 else if (n > base + 12) 1 else 0
+    val oct = if (cur.gate) octOf(cur.note) else pend
+    fun put(n: BassStep) { Native.setBassStep(b, ed, n.pack()); st.bump() }
+    fun next() { sel = (ed + 1) % 16 }
+    fun setOct(target: Int) {
+        pend = target
+        if (cur.gate) put(cur.copy(note = (cur.note + 12 * (target - octOf(cur.note))).coerceIn(12, 96)))
+    }
+    val strip: (@Composable RowScope.() -> Unit)? = if (portrait) null else {
+        {
+            Row(Modifier.padding(end = 4.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                for (s in 0 until 16) {
+                    val x = BassStep.unpack(Native.getBassStep(b, s))
+                    Box(Modifier.size(width = 5.dp, height = 7.dp).background(
+                        if (cursor == s) HW.C.ledAmber else if (x.gate) HW.C.titleText.copy(alpha = 0.55f) else HW.C.titleText.copy(alpha = 0.18f)))
+                }
             }
         }
+    }
+    RackFrame(st, b, portrait, z, HW.T.rackNames[b], HW.C.steelFrame, strip) {
+        BassKnobs(b, d.knob, z)
         Silk(z)
         HRow(3.dp) {
             Label(HW.T.editStep, z.label)
-            SevenSeg("%02d".format(sel + 1), d.seg)
-            Btn(HW.T.back, false, z, Modifier.weight(1f), h = d.keyH) { sel = (sel + 15) % 16 }
-            Btn(HW.T.step, false, z, Modifier.weight(1f), h = d.keyH) { sel = (sel + 1) % 16 }
-            Btn(HW.T.rest, !cur.gate, z, Modifier.weight(1f), h = d.keyH) { put(cur.copy(gate = false)); sel = (sel + 1) % 16 }
+            SevenSeg("%02d".format(ed + 1), d.seg)
+            Btn(HW.T.back, false, z, Modifier.weight(1f), h = d.keyH) { sel = (ed + 15) % 16 }
+            Btn(HW.T.step, false, z, Modifier.weight(1f), h = d.keyH) { sel = (ed + 1) % 16 }
+            Btn(HW.T.rest, !cur.gate, z, Modifier.weight(1f), h = d.keyH) { put(cur.copy(gate = false)); next() }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             Btn(HW.T.accent, cur.accent, z, Modifier.weight(1f), HW.C.ledRed, d.keyH) { put(cur.copy(accent = !cur.accent)) }
             Btn(HW.T.slide, cur.slide, z, Modifier.weight(1f), HW.C.ledGreen, d.keyH) { put(cur.copy(slide = !cur.slide)) }
-            Btn(HW.T.down, false, z, Modifier.weight(1f), h = d.keyH) { base = (base - 12).coerceAtLeast(24) }
-            Btn(HW.T.up, false, z, Modifier.weight(1f), h = d.keyH) { base = (base + 12).coerceAtMost(60) }
-            Btn(HW.T.clear, false, z, Modifier.weight(1f), h = d.keyH) { put(BassStep(false, false, false, cur.note)) }
+            Btn(HW.T.down, oct < 0, z, Modifier.weight(1f), HW.C.ledAmber, d.keyH) { setOct(if (oct < 0) 0 else -1) }
+            Btn(HW.T.up, oct > 0, z, Modifier.weight(1f), HW.C.ledAmber, d.keyH) { setOct(if (oct > 0) 0 else 1) }
+            Btn(HW.T.clear, false, z, Modifier.weight(1f), h = d.keyH) {
+                Native.clearPattern(b); sel = 0; pend = 0; st.bump()
+            }
         }
         Silk(z)
-        Piano(base, d.whites, if (cur.gate) cur.note else -1, Modifier.fillMaxWidth().weight(1f).heightIn(min = 48.dp)) { n ->
-            put(cur.copy(gate = true, note = n.coerceIn(12, 96)))
-            Native.previewBass(b, n)
-            sel = (sel + 1) % 16
+        Piano(base, 8, if (cur.gate) cur.note - 12 * octOf(cur.note) else -1, if (cur.accent) HW.C.ledRed else HW.C.ledAmber,
+            Modifier.fillMaxWidth().weight(1f).heightIn(min = 56.dp)) { n ->
+            put(cur.copy(gate = true, note = (n + 12 * pend).coerceIn(12, 96)))
+            Native.previewBass(b, (n + 12 * pend).coerceIn(12, 96))
+            next()
         }
-        Silk(z)
-        BassKnobs(b, d.knob, z)
     }
 }
 
