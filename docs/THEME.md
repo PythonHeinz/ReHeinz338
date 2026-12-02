@@ -17,7 +17,7 @@
 | wallMixDp | `110f` | Breite des MIX-Streifens in der Wand |
 | wallFxDp | `150f` | Breite des FX-Blocks in der Wand |
 | wallKnobDp | `20f` | Mini-Regler in der Wand |
-| pianoKeyCornerDp | `3.5f` | abgerundete untere Tastenecken |
+| pianoKeyCornerDp | `4f` | abgerundete untere Tastenecken |
 | pianoStemWidthDp | `6f` | Silber-Tastersteg auf jeder Klaviertaste |
 | slideSwitchWidthDp | `26f` | Laenge des Schiebeschalters (dp) |
 | slideSwitchGrooves | `4` | Riffeln auf dem Schieber |
@@ -58,7 +58,8 @@
 | keyHeight | `22.dp` |  |
 | keyHeightPortrait | `36.dp` |  |
 | padLandscape | `G.stepPadHeightDp.dp` |  |
-| padPortrait | `44.dp` |  |
+| padPortrait | `52.dp` |  |
+| pad2Landscape | `46.dp` |  |
 | titleBar | `14.dp` |  |
 | patternWidth | `104.dp` |  |
 | mixWidth | `100.dp` |  |

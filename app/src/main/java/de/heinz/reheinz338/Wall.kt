@@ -75,9 +75,6 @@ private fun WallPattern(st: Studio, rack: Int, modifier: Modifier) {
     val playing = Native.playingPattern(rack)
     val bank = sel / 8
     Column(modifier.zoneBg(z).padding(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (b in 0 until 4) Btn("ABCD"[b].toString(), bank == b, z, Modifier.weight(1f).fillMaxHeight(), h = Dp.Unspecified, glow = HW.C.backlightBankCore to HW.C.backlightBankEdge, glowText = HW.C.selection) { Native.selectPattern(rack, b * 8 + sel % 8); st.bump() }
-        }
         for (rowIdx in 0 until 2) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (k in 0 until 4) {
@@ -87,6 +84,9 @@ private fun WallPattern(st: Studio, rack: Int, modifier: Modifier) {
                     }
                 }
             }
+        }
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (b in 0 until 4) Btn("ABCD"[b].toString(), bank == b, z, Modifier.weight(1f).fillMaxHeight(), h = Dp.Unspecified, glow = HW.C.backlightBankCore to HW.C.backlightBankEdge, glowText = HW.C.selection) { Native.selectPattern(rack, b * 8 + sel % 8); st.bump() }
         }
     }
 }
