@@ -1,145 +1,138 @@
-# HardwareTheme.kt – Konstanten (alle Werte werden dort geändert)
+# HardwareTheme.kt – Konstanten
 
-## G – Geometrie, Skalierung, Plastik
 
-| Konstante | Wert | Wirkung |
+## G (Geometrie)
+
+| Name | Wert | Hinweis |
 |---|---|---|
-| wandScaleFactor | 1.0f | Mass aller Wand-Elemente (WAND-Ansicht) |
-| zoomPanelScale | 1.0f | Mass der Regler in den Zoom-Panels |
-| knobDiameterDp | 30f | Regler im FOKUS Querformat |
-| stepPadHeightDp | 34f | Schritt-Taster FOKUS Querformat |
-| fontScale | 1.0f | Faktor auf alle Schriftgroessen |
-| bevelWidthDp | 1f | Kantenbreite von Tastern und Gehaeuse |
-| zoomKnobDp | 44f | Regler im Zoom-Panel (Bass, FX) |
-| zoomDrumKnobDp | 34f | Regler im Drum-Zoom-Panel |
-| wallPatternDp | 128f | Breite der Pattern-Spalte in der Wand |
-| wallMixDp | 100f | Breite des MIX-Streifens in der Wand |
-| wallFxDp | 150f | Breite des FX-Blocks in der Wand |
-| wallKnobDp | 20f | Mini-Regler in der Wand |
-| titleInsetDp | 14f | Einzug der Titelbalken (Schrauben) |
-| railWidthDp | 84f | Rack-Leiste im FOKUS Querformat |
-| silkscreenTextSize | 8.5f | Siebdruck-Beschriftung (sp) |
-| silkLetterSpacing | 0.5f | Sperrung der Beschriftung (sp) |
-| silkLineDp | 0.8f | Siebdruck-Trennlinien |
-| buttonInsetPadding | 2f | Rand zwischen Taster und dunklem Schacht (dp) |
-| ledDotSize | 3.5f | Status-LED-Punkt im Taster (dp) |
-| wellEdgeDp | 1f | Kante der eingelassenen Wannen (dp) |
-| screwDp | 5.2f | Durchmesser der Schlitzschrauben (dp) |
-| grainStepDp | 3f | Abstand der Buerstenstruktur (dp) |
-| knobGloss | 0.35f | Anteil Weiss im Metallglanz der Regler |
-| knobShadowDx | 2f | Schlagschatten Regler (dp) |
+| wandScaleFactor | `1.0f` | Mass aller Wand-Elemente (WAND-Ansicht) |
+| zoomPanelScale | `1.0f` | Mass der Regler in den Zoom-Panels |
+| knobDiameterDp | `30f` | Regler im FOKUS Querformat |
+| stepPadHeightDp | `34f` | Schritt-Taster FOKUS Querformat |
+| fontScale | `1.0f` | Faktor auf alle Schriftgroessen |
+| bevelWidthDp | `1f` | Kantenbreite von Tastern und Gehaeuse |
+| zoomKnobDp | `44f` | Regler im Zoom-Panel (Bass, FX) |
+| zoomDrumKnobDp | `34f` | Regler im Drum-Zoom-Panel |
+| wallPatternDp | `128f` | Breite der Pattern-Spalte in der Wand |
+| wallMixDp | `110f` | Breite des MIX-Streifens in der Wand |
+| wallFxDp | `150f` | Breite des FX-Blocks in der Wand |
+| wallKnobDp | `20f` | Mini-Regler in der Wand |
+| wallKeyTextSize | `7.5f` | Tastertext in den MIX-Streifen der Wand (sp) |
+| titleInsetDp | `14f` | Einzug der Titelbalken (Schrauben) |
+| railWidthDp | `84f` | Rack-Leiste im FOKUS Querformat |
+| silkscreenTextSize | `8.5f` | Siebdruck-Beschriftung (sp) |
+| silkLetterSpacing | `0.5f` | Sperrung der Beschriftung (sp) |
+| silkLineDp | `0.8f` | Siebdruck-Trennlinien |
+| buttonInsetPadding | `2f` | Rand zwischen Taster und dunklem Schacht (dp) |
+| ledDotSize | `3.5f` | Status-LED-Punkt im Taster (dp) |
+| wellEdgeDp | `1f` | Kante der eingelassenen Wannen (dp) |
+| screwDp | `5.2f` | Durchmesser der Schlitzschrauben (dp) |
+| grainStepDp | `3f` | Abstand der Buerstenstruktur (dp) |
+| knobGloss | `0.35f` | Anteil Weiss im Metallglanz der Regler |
+| knobShadowDx | `2f` | Schlagschatten Regler (dp) |
+| knobShadowDy | `3f` |  |
 
-## S – Schrift (sp) und Maße (dp)
+## S (Schrift/Maße)
 
-| Konstante | Wert |
-|---|---|
-| label | 8 |
-| labelBig | 10f |
-| title | 10 |
-| key | 9 |
-| keySmall | 8 |
-| note | 8 |
-| knobLandscape | G.knobDiameterDp.dp |
-| knobPortrait | 46.dp |
-| ledSeg | 22.dp |
-| ledSegBig | 28.dp |
-| keyHeight | 22.dp |
-| keyHeightPortrait | 36.dp |
-| padLandscape | G.stepPadHeightDp.dp |
-| padPortrait | 44.dp |
-| titleBar | 14.dp |
-| patternWidth | 104.dp |
-| mixWidth | 100.dp |
-| fxWidth | 200.dp |
-| woodWidth | 10.dp |
-| pianoLandscape | 46.dp |
-| pianoPortrait | 70.dp |
+| Name | Wert | Hinweis |
+|---|---|---|
+| label | `8` | Reglerbeschriftung |
+| labelBig | `10f` |  |
+| title | `10` | Titelbalken |
+| key | `9` | Tastertext |
+| keySmall | `8` |  |
+| note | `8` | Notenname auf Schritt-Taster |
+| knobLandscape | `G.knobDiameterDp.dp` |  |
+| knobPortrait | `46.dp` |  |
+| ledSeg | `22.dp` |  |
+| ledSegBig | `28.dp` |  |
+| keyHeight | `22.dp` |  |
+| keyHeightPortrait | `36.dp` |  |
+| padLandscape | `G.stepPadHeightDp.dp` |  |
+| padPortrait | `44.dp` |  |
+| titleBar | `14.dp` |  |
+| patternWidth | `104.dp` |  |
+| mixWidth | `100.dp` |  |
+| fxWidth | `200.dp` |  |
+| woodWidth | `10.dp` |  |
+| pianoLandscape | `46.dp` |  |
+| pianoPortrait | `70.dp` |  |
 
-## C – Farben
+## C (Farben)
 
-| Name | Wert (RRGGBB, Alpha) |
-|---|---|
-| woodBase | #5C3824 (A FF) |
-| woodShadow | #2E180C (A FF) |
-| woodGrainLight | #6A412B (A FF) |
-| woodGrainDark | #4B2C1B (A FF) |
-| steelFrame | #23272C (A FF) |
-| steelLight | #6E757E (A FF) |
-| steelShadow | #0E1012 (A FF) |
-| appBackground | #15110E (A FF) |
-| patternTitle | #8E2F3A (A FF) |
-| mixTitle | #6E8A3A (A FF) |
-| fxTitle | #2E6A8A (A FF) |
-| masterTitle | #8A7A2C (A FF) |
-| drum2Head | #C85A2A (A FF) |
-| titleText | #F2EEE4 (A FF) |
-| ledOn | #FF2A1A (A FF) |
-| ledGlow | #FF2A1A (A 55) |
-| ledOff | #3A0F0A (A FF) |
-| ledWell | #120505 (A FF) |
-| ledGreen | #58D26B (A FF) |
-| ledAmber | #FFB020 (A FF) |
-| ledRed | #FF3B2A (A FF) |
-| ledOffDark | #3A2A24 (A FF) |
-| playGreen | #68A838 (A FF) |
-| recRed | #D82828 (A FF) |
-| keyLight | #D2D6DC (A FF) |
-| keyDark | #A9AEB5 (A FF) |
-| keyActive | #D86038 (A FF) |
-| keyBorder | #3A3F45 (A FF) |
-| pianoWell | #1C1F24 (A FF) |
-| pianoWhite | #EAECEF (A FF) |
-| pianoBlack | #181A1E (A FF) |
-| pianoActive | #FFB020 (A FF) |
-| d1PadOff | #3A3C41 (A FF) |
-| d2Pad | #C2BCB0 (A FF) |
-| d2PadLed | #D83228 (A FF) |
-| d2PadOn | #FFB347 (A FF) |
-| padLed | #FFF4D0 (A FF) |
-| bassPadOff | #9EA4AB (A FF) |
-| bassPadOn | #FFB020 (A FF) |
-| bassPadPlay | #FF3B2A (A FF) |
-| selection | #1B1D20 (A FF) |
-| knobSilverTop | #B8BFC6 (A FF) |
-| knobSilverBottom | #7C838A (A FF) |
-| knobDarkTop | #3C424A (A FF) |
-| knobDarkBottom | #2C3036 (A FF) |
-| knobRedTop | #E04A3C (A FF) |
-| knobRedBottom | #C83228 (A FF) |
-| knobBlackTop | #3A3A3C (A FF) |
-| knobBlackBottom | #151516 (A FF) |
-| knobPointer | #FFFFFF (A FF) |
-| knobPointerUnder | #000000 (A 99) |
-| knobShadow | #000000 (A 66) |
-| faderSlot | #14181C (A FF) |
-| faderCap | #C9CED4 (A FF) |
-| faderCapLine | #30353B (A FF) |
-| meterBg | #100D0B (A FF) |
-| meterGreen | #58D26B (A FF) |
-| meterYellow | #E0B828 (A FF) |
-| meterRed | #FF3B2A (A FF) |
-| pcfBar | #FFB020 (A FF) |
-| pcfBarBg | #2B2F35 (A FF) |
-| bevelLight | #FFFFFF (A 55) |
-| bevelShadow | #000000 (A CC) |
-| shaft | #14161A (A FF) |
-| wellFill | #1A1C20 (A FF) |
-| grainLight | #FFFFFF (A 0E) |
-| grainDark | #000000 (A 2A) |
-| screwTop | #B8BDC3 (A FF) |
-| screwBottom | #6A7078 (A FF) |
-| screwSlot | #22262A (A FF) |
-| scrim | #000000 (A AA) |
-| dialogText | #E8E4DA (A FF) |
-
-## Zonen
-
-| Zone | oben | unten | Beschriftung | Skala | Regler |
-|---|---|---|---|---|---|
-| Transport | #4A5058 | #3D434A | #E8E4DA | #D0D4D8 | DARK |
-| PatternCol | #5E646C | #50565E | #EEEAE2 | #D0D4D8 | DARK |
-| Bass | #D8DCE0 | #C4C9CE | #1B1D20 | #3A3F45 | DARK |
-| Drum1 | #26282C | #1E2024 | #E6E2D6 | #B8B2A2 | RED |
-| Drum2 | #CFCAC0 | #BDB8AE | #2A2724 | #4A4640 | BLACK |
-| Mix | #4A5864 | #3F4C57 | #E8EDF0 | #C8D0D6 | SILVER |
-| Fx | #4A5864 | #3F4C57 | #E8EDF0 | #C8D0D6 | SILVER |
+| Name | Wert | Hinweis |
+|---|---|---|
+| woodBase | `Color(0xFF5C3824)` |  |
+| woodShadow | `Color(0xFF2E180C)` |  |
+| woodGrainLight | `Color(0xFF6A412B)` |  |
+| woodGrainDark | `Color(0xFF4B2C1B)` | Stahlrahmen / Trennleisten |
+| steelFrame | `Color(0xFF23272C)` |  |
+| steelLight | `Color(0xFF6E757E)` |  |
+| steelShadow | `Color(0xFF0E1012)` |  |
+| appBackground | `Color(0xFF15110E)` | Titelbalken |
+| patternTitle | `Color(0xFF8E2F3A)` |  |
+| mixTitle | `Color(0xFF6E8A3A)` |  |
+| fxTitle | `Color(0xFF2E6A8A)` |  |
+| masterTitle | `Color(0xFF8A7A2C)` |  |
+| drum2Head | `Color(0xFFC85A2A)` |  |
+| titleText | `Color(0xFFF2EEE4)` | 7-Segment-LED |
+| ledOn | `Color(0xFFFF2A1A)` |  |
+| ledGlow | `Color(0x55FF2A1A)` |  |
+| ledOff | `Color(0xFF3A0F0A)` |  |
+| ledWell | `Color(0xFF120505)` | Status-LEDs |
+| ledGreen | `Color(0xFF58D26B)` |  |
+| ledAmber | `Color(0xFFFFB020)` |  |
+| ledRed | `Color(0xFFFF3B2A)` |  |
+| ledOffDark | `Color(0xFF3A2A24)` |  |
+| playGreen | `Color(0xFF68A838)` |  |
+| recRed | `Color(0xFFD82828)` | Tasten |
+| keyLight | `Color(0xFFD2D6DC)` |  |
+| keyDark | `Color(0xFFA9AEB5)` |  |
+| keyActive | `Color(0xFFD86038)` | aktive Bank |
+| keyBorder | `Color(0xFF3A3F45)` | Klaviatur |
+| pianoWell | `Color(0xFF1C1F24)` |  |
+| pianoWhite | `Color(0xFFEAECEF)` |  |
+| pianoBlack | `Color(0xFF181A1E)` |  |
+| pianoActive | `Color(0xFFFFB020)` | Step-Taster Drum 1 (vier Farbgruppen) |
+| d1Group | `listOf(Color(0xFFC83228), Color(0xFFD86820), Color(0xFFE0B828), Color(0xFFE6E2D6))` |  |
+| d1PadOff | `Color(0xFF3A3C41)` | Step-Taster Drum 2 |
+| d2Pad | `Color(0xFFC2BCB0)` |  |
+| d2PadLed | `Color(0xFFD83228)` |  |
+| d2PadOn | `Color(0xFFFFB347)` |  |
+| padLed | `Color(0xFFFFF4D0)` |  |
+| padPlayLift | `0.28f` | Bass-Schritttaster |
+| bassPadOff | `Color(0xFF9EA4AB)` |  |
+| bassPadOn | `Color(0xFFFFB020)` |  |
+| bassPadPlay | `Color(0xFFFF3B2A)` |  |
+| selection | `Color(0xFF1B1D20)` | Regler |
+| knobSilverTop | `Color(0xFFB8BFC6)` |  |
+| knobSilverBottom | `Color(0xFF7C838A)` |  |
+| knobDarkTop | `Color(0xFF3C424A)` |  |
+| knobDarkBottom | `Color(0xFF2C3036)` |  |
+| knobRedTop | `Color(0xFFE04A3C)` |  |
+| knobRedBottom | `Color(0xFFC83228)` |  |
+| knobBlackTop | `Color(0xFF3A3A3C)` |  |
+| knobBlackBottom | `Color(0xFF151516)` |  |
+| knobPointer | `Color(0xFFFFFFFF)` |  |
+| knobPointerUnder | `Color(0x99000000)` |  |
+| knobShadow | `Color(0x66000000)` | Fader |
+| faderSlot | `Color(0xFF14181C)` |  |
+| faderCap | `Color(0xFFC9CED4)` |  |
+| faderCapLine | `Color(0xFF30353B)` | Pegel |
+| meterBg | `Color(0xFF100D0B)` |  |
+| meterGreen | `Color(0xFF58D26B)` |  |
+| meterYellow | `Color(0xFFE0B828)` |  |
+| meterRed | `Color(0xFFFF3B2A)` | PCF-Balken |
+| pcfBar | `Color(0xFFFFB020)` |  |
+| pcfBarBg | `Color(0xFF2B2F35)` | Plastik: Kanten, Schaechte, Maserung, Schrauben |
+| bevelLight | `Color(0x55FFFFFF)` |  |
+| bevelShadow | `Color(0xCC000000)` |  |
+| shaft | `Color(0xFF14161A)` |  |
+| wellFill | `Color(0xFF1A1C20)` |  |
+| grainLight | `Color(0x0EFFFFFF)` |  |
+| grainDark | `Color(0x2A000000)` |  |
+| screwTop | `Color(0xFFB8BDC3)` |  |
+| screwBottom | `Color(0xFF6A7078)` |  |
+| screwSlot | `Color(0xFF22262A)` | Dialoge / Zoom-Panel |
+| scrim | `Color(0xAA000000)` |  |
+| dialogText | `Color(0xFFE8E4DA)` |  |
