@@ -28,6 +28,7 @@ public:
         }
     }
     rh::Engine* engine() { return engine_.get(); }
+    int sampleRate() const { return static_cast<int>(engineRate_); }
 
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream*, void* data, int32_t frames) override {
         if (engine_) engine_->render(static_cast<float*>(data), frames);
@@ -206,6 +207,33 @@ JNIEXPORT jboolean JNICALL FN(getPcfSend)(JNIEnv*, jobject, jint ch) {
 JNIEXPORT jfloat JNICALL FN(getDrumParam)(JNIEnv*, jobject, jint machine, jint voice, jint id) {
     auto* e = g.engine();
     return e ? e->drumParam(machine, voice, id) : 0.f;
+}
+
+JNIEXPORT jboolean JNICALL FN(startRecord)(JNIEnv*, jobject, jint bars) {
+    auto* e = g.engine();
+    return e ? e->startRecord(bars) : false;
+}
+JNIEXPORT void JNICALL FN(cancelRecord)(JNIEnv*, jobject) {
+    if (auto* e = g.engine()) e->cancelRecord();
+}
+JNIEXPORT jint JNICALL FN(recState)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->recState() : 0;
+}
+JNIEXPORT jint JNICALL FN(recFrames)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->recFrames() : 0;
+}
+JNIEXPORT jint JNICALL FN(sampleRate)(JNIEnv*, jobject) { return g.sampleRate(); }
+// Kopiert die Aufnahme (interleaved Stereo float) in ein Java-FloatArray
+JNIEXPORT jint JNICALL FN(recCopy)(JNIEnv* env, jobject, jfloatArray dst) {
+    auto* e = g.engine();
+    if (!e) return 0;
+    const int frames = e->recFrames();
+    const jsize cap = env->GetArrayLength(dst);
+    const jsize n = std::min<jsize>(cap, frames * 2);
+    env->SetFloatArrayRegion(dst, 0, n, e->recData());
+    return n / 2;
 }
 
 }  // extern "C"

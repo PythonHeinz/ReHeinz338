@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -217,4 +218,42 @@ fun Meter(l: Float, r: Float, modifier: Modifier) {
 @Composable
 fun HRow(spacing: Dp = 4.dp, content: @Composable RowScope.() -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.CenterVertically) { content() }
+}
+
+private val WHITE_SEMI = intArrayOf(0, 2, 4, 5, 7, 9, 11)
+
+private fun hasBlackAfter(i: Int, whites: Int) = i < whites - 1 && (i % 7) in setOf(0, 1, 3, 4, 5)
+
+/** Klaviertastatur: 'whites' weisse Tasten ab 'baseNote' (C). 'active' = MIDI-Note, die hervorgehoben wird (oder -1). */
+@Composable
+fun Piano(baseNote: Int, whites: Int, active: Int, modifier: Modifier, onKey: (Int) -> Unit) {
+    val cb by rememberUpdatedState(onKey)
+    fun whiteNote(i: Int) = baseNote + (i / 7) * 12 + WHITE_SEMI[i % 7]
+    Canvas(
+        modifier.pointerInput(baseNote, whites) {
+            detectTapGestures { o ->
+                val w = size.width / whites.toFloat()
+                var hit = -1
+                // schwarze Tasten zuerst
+                if (o.y < size.height * 0.62f) {
+                    for (i in 0 until whites) {
+                        if (hasBlackAfter(i, whites) && kotlin.math.abs(o.x - (i + 1) * w) < w * 0.3f) { hit = whiteNote(i) + 1; break }
+                    }
+                }
+                if (hit < 0) hit = whiteNote((o.x / w).toInt().coerceIn(0, whites - 1))
+                cb(hit)
+            }
+        }
+    ) {
+        val w = this.size.width / whites
+        val h = this.size.height
+        for (i in 0 until whites) {
+            drawRect(if (whiteNote(i) == active) Pal.Amber else Pal.Txt, Offset(i * w + 1f, 0f), Size(w - 2f, h))
+        }
+        for (i in 0 until whites) {
+            if (hasBlackAfter(i, whites)) {
+                drawRect(if (whiteNote(i) + 1 == active) Pal.Amber else Color(0xFF14100D), Offset((i + 1) * w - w * 0.3f, 0f), Size(w * 0.6f, h * 0.62f))
+            }
+        }
+    }
 }

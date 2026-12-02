@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
 private fun ReHeinzApp() {
     val st = remember { Studio().apply { bpm = 124f } }
     var showUpdate by remember { mutableStateOf(false) }
+    var showExport by remember { mutableStateOf(false) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     LaunchedEffect(Unit) {
@@ -79,17 +80,18 @@ private fun ReHeinzApp() {
     }
 
     Box(Modifier.fillMaxSize().background(Pal.Bg).safeDrawingPadding()) {
-        if (landscape) LandscapeStudio(st) { showUpdate = true } else PortraitStudio(st) { showUpdate = true }
+        if (landscape) LandscapeStudio(st, { showUpdate = true }, { showExport = true }) else PortraitStudio(st, { showUpdate = true }, { showExport = true })
     }
     if (showUpdate) UpdateDialog { showUpdate = false }
+    if (showExport) ExportDialog(st) { showExport = false }
 }
 
 @Composable
-private fun LandscapeStudio(st: Studio, onUpdate: () -> Unit) {
+private fun LandscapeStudio(st: Studio, onUpdate: () -> Unit, onExport: () -> Unit) {
     Row(Modifier.fillMaxSize()) {
         WoodCheek(16.dp)
         Column(Modifier.weight(1f).padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Transport(st, true, onUpdate)
+            Transport(st, true, onUpdate, onExport)
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     BassRack(st, 0, true)
@@ -105,12 +107,12 @@ private fun LandscapeStudio(st: Studio, onUpdate: () -> Unit) {
 }
 
 @Composable
-private fun PortraitStudio(st: Studio, onUpdate: () -> Unit) {
+private fun PortraitStudio(st: Studio, onUpdate: () -> Unit, onExport: () -> Unit) {
     val pager = rememberPagerState(pageCount = { 5 })
     val scope = rememberCoroutineScope()
     val tabs = listOf("303 A", "303 B", "808", "909", "FX")
     Column(Modifier.fillMaxSize().padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Transport(st, false, onUpdate)
+        Transport(st, false, onUpdate, onExport)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             for (i in 0 until 5) Btn(tabs[i], pager.currentPage == i, Modifier.weight(1f)) { scope.launch { pager.animateScrollToPage(i) } }
         }
@@ -130,7 +132,7 @@ private fun PortraitStudio(st: Studio, onUpdate: () -> Unit) {
 
 /** Transportleiste: Play/Stop, Tempo-Anzeige, Tempo und Shuffle. Im Hochformat immer sichtbar. */
 @Composable
-private fun Transport(st: Studio, compact: Boolean, onUpdate: () -> Unit) {
+private fun Transport(st: Studio, compact: Boolean, onUpdate: () -> Unit, onExport: () -> Unit) {
     val knob = if (compact) 30.dp else 40.dp
     Row(
         Modifier.fillMaxWidth().metalPanel().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -148,6 +150,7 @@ private fun Transport(st: Studio, compact: Boolean, onUpdate: () -> Unit) {
         Knob("TEMPO", (st.bpm - 60f) / 120f, 0.53f, knob) { st.bpm = 60f + it * 120f; Native.setBpm(st.bpm) }
         Knob("SHUFFLE", st.shuffle, 0f, knob) { st.shuffle = it; Native.setShuffle(it) }
         Box(Modifier.weight(1f))
+        Btn("WAV", false) { onExport() }
         Btn("UPD", false) { onUpdate() }
     }
 }
@@ -186,5 +189,58 @@ private fun UpdateDialog(onClose: () -> Unit) {
             }) { Text("Nach Update suchen") }
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Schliessen") } }
+    )
+}
+
+@Composable
+private fun ExportDialog(st: Studio, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var bars by remember { mutableStateOf(2) }
+    var status by remember { mutableStateOf("Nimmt dein Muster ab dem naechsten Taktanfang auf und legt es als WAV in Music/ReHeinz338 ab.") }
+    var busy by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onClose() },
+        title = { Text("WAV-Export") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Takte:", fontSize = 13.sp)
+                    for (n in listOf(1, 2, 4)) Btn("$n", bars == n) { if (!busy) bars = n }
+                }
+                Text(status, fontSize = 13.sp)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                busy = true
+                status = "Nehme auf ..."
+                scope.launch {
+                    try {
+                        if (!Native.startRecord(bars)) error("Aufnahme laeuft schon")
+                        st.playing = true
+                        var waited = 0
+                        while (Native.recState() != 3) {
+                            delay(100)
+                            waited++
+                            if (waited > 600) error("Zeitueberschreitung")
+                        }
+                        val frames = Native.recFrames()
+                        val buf = FloatArray(frames * 2)
+                        Native.recCopy(buf)
+                        val bpm = st.bpm.toInt()
+                        val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
+                        val name = "ReHeinz338_${bpm}bpm_${bars}bar_$stamp.wav"
+                        val where = withContext(Dispatchers.IO) { Exporter.save(ctx, name, buf, frames, Native.sampleRate()) }
+                        status = "Gespeichert: $where"
+                    } catch (e: Exception) {
+                        Native.cancelRecord()
+                        status = "Fehler: ${e.message}"
+                    }
+                    busy = false
+                }
+            }) { Text("Aufnehmen") }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onClose) { Text("Schliessen") } }
     )
 }

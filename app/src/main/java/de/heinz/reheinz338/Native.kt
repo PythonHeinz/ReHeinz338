@@ -46,6 +46,12 @@ object Native {
     external fun getMute(ch: Int): Boolean
     external fun getSolo(ch: Int): Boolean
     external fun getPcfSend(ch: Int): Boolean
+    external fun startRecord(bars: Int): Boolean
+    external fun cancelRecord()
+    external fun recState(): Int
+    external fun recFrames(): Int
+    external fun sampleRate(): Int
+    external fun recCopy(dst: FloatArray): Int
     external fun getDrumParam(machine: Int, voice: Int, id: Int): Float
     external fun getGain(ch: Int): Float
 }

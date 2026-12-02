@@ -17,7 +17,7 @@ Datei oeffnen, einmalig "Unbekannte Apps installieren" erlauben. Gebaut wird die
 ## Etappen
 1. Projekt, Engine, 303 x2 + 808, Testoberflaeche (fertig)
 2. 909-Drums, Effekte (PCF, Delay, Distortion, Compressor) (**Engine fertig**), komplette Hardware-Oberflaeche, Hochformat (offen)
-3. WAV-Export in den Musikordner (fuer heinzPAD), Feinschliff
+3. WAV-Export in den Musikordner (fuer heinzPAD) (Aufnahme + Speichern eingebaut), Feinschliff
 
 ## Host-Tests
     g++ -std=c++20 -O2 -I engine tests/engine_test.cpp -o engine_test && ./engine_test [ausgabe.wav]

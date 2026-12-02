@@ -109,6 +109,25 @@ public:
     bool mute(int ch) const { return mute_[ch & 3].load(); }
     bool solo(int ch) const { return solo_[ch & 3].load(); }
     bool pcfSend(int ch) const { return pcfSend_[ch & 3].load(); }
+    // ---- Aufnahme (fuer den WAV-Export): beginnt am naechsten Taktanfang, endet nach 'bars' Takten ----
+    // UI-Thread: startRecord reserviert den Speicher. Zustand: 0 leer, 1 bereit, 2 nimmt auf, 3 fertig.
+    bool startRecord(int bars) {
+        const int st = recState_.load();
+        if (st == 1 || st == 2) return false;
+        bars = std::min(8, std::max(1, bars));
+        const size_t perBar = static_cast<size_t>(sr_ * 60.0 / 60.0 / 4.0 * kSteps) + 64;  // Takt bei 60 BPM = Obergrenze
+        recBars_ = bars;
+        rec_.assign((perBar * bars + 4096) * 2, 0.f);
+        recWrite_ = 0;
+        recBarCount_ = 0;
+        recState_.store(1);
+        if (!playing_.load()) setPlaying(true);
+        return true;
+    }
+    void cancelRecord() { recState_.store(0); }
+    int recState() const { return recState_.load(); }
+    int recFrames() const { return recState_.load() == 3 ? static_cast<int>(recWrite_ / 2) : 0; }
+    const float* recData() const { return rec_.data(); }
     int currentStep() const { return curStep_.load(); }
     Synth303& bass(int i) { return bass_[i & 1]; }
     EffectsRack& fx() { return fx_; }
@@ -169,6 +188,10 @@ public:
             fx_.process(l, r);
             out[2 * i] = l;
             out[2 * i + 1] = r;
+            if (recState_.load(std::memory_order_relaxed) == 2 && recWrite_ + 2 <= rec_.size()) {
+                rec_[recWrite_++] = l;
+                rec_[recWrite_++] = r;
+            }
             ++pos_;
         }
     }
@@ -182,6 +205,11 @@ private:
         if (s == 0) for (int r = 0; r < RACK_COUNT; ++r) playPat_[r].store(selPat_[r].load());
         curStep_.store(s);
         fx_.setStep(s);
+        if (s == 0) {
+            const int rs = recState_.load(std::memory_order_relaxed);
+            if (rs == 1) { recState_.store(2); recBarCount_ = 0; recWrite_ = 0; }
+            else if (rs == 2 && ++recBarCount_ >= recBars_) recState_.store(3);
+        }
         if (stepLog) stepLog->push_back(static_cast<int64_t>(nextAt_ + 0.5));
         const double base = sr_ * 60.0 / (static_cast<double>(bpm_.load()) * 4.0);
         const double sh = shuffle_.load();
@@ -248,6 +276,10 @@ private:
     std::atomic<float> bpm_{124.f}, shuffle_{0.f}, gain_[CH_COUNT];
     std::atomic<bool> startReq_{false}, stopReq_{false}, playing_{false};
     std::atomic<int> curStep_{-1};
+    std::vector<float> rec_;
+    std::atomic<int> recState_{0};
+    int recBars_ = 1, recBarCount_ = 0;
+    size_t recWrite_ = 0;
     // nur Audio-Thread
     int64_t pos_ = 0;
     double nextAt_ = 0.0;

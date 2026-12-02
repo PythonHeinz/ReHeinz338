@@ -225,6 +225,25 @@ int main(int argc, char** argv) {
         std::printf("   rms pcf alle=%.4f pcf keiner=%.4f ohne=%.4f\n", pcfAll, pcfNone, all);
         CHECK(pcfAll < all * 0.9 && std::fabs(pcfNone - all) < all * 0.01, "PCF-Send: ohne Send bleibt der Kanal unberuehrt");
     }
+    {
+        // 10) Aufnahme: genau N Takte ab Taktanfang, Laenge = N * 16 Schritte, Inhalt nicht stumm
+        for (int bars : {1, 2}) {
+            rh::Engine e(sr);
+            e.setBpm(133);
+            e.setShuffle(0.5f);
+            CHECK(e.startRecord(bars), "Aufnahme startet");
+            std::vector<float> buf(512);
+            for (int n = 0; n < sr * 12 / 256 && e.recState() != 3; ++n) e.render(buf.data(), 256);
+            const double ideal = sr * 60.0 / (133.0 * 4.0) * 16.0 * bars;
+            const int fr = e.recFrames();
+            char m[96];
+            std::snprintf(m, sizeof m, "Aufnahme %d Takt(e): %d Frames (ideal %.1f)", bars, fr, ideal);
+            CHECK(e.recState() == 3 && std::fabs(fr - ideal) <= 2.0, m);
+            std::vector<float> rec(e.recData(), e.recData() + size_t(fr) * 2);
+            float p; double r; bool f; stats(rec, p, r, f);
+            CHECK(f && r > 0.01, "Aufnahme: endlich und nicht stumm");
+        }
+    }
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;
 }

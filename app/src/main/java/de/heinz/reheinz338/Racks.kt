@@ -128,6 +128,7 @@ fun StepGrid(rows: Int, padH: Dp, cell: @Composable RowScope.(Int) -> Unit) {
 fun BassRack(st: Studio, b: Int, compact: Boolean) {
     st.track()
     var sel by remember { mutableIntStateOf(0) }
+    var base by remember { mutableIntStateOf(36) }
     val cur = BassStep.unpack(Native.getBassStep(b, sel))
     fun put(n: BassStep) { Native.setBassStep(b, sel, n.pack()); st.bump() }
     val knob = if (compact) 30.dp else 48.dp
@@ -140,14 +141,22 @@ fun BassRack(st: Studio, b: Int, compact: Boolean) {
                 }
             }
             HRow(3.dp) {
-                Label("${sel + 1}: ${noteName(cur.note)}", Pal.Txt, 11)
-                Btn("-12", false) { val n = (cur.note - 12).coerceAtLeast(12); put(cur.copy(note = n)); Native.previewBass(b, n) }
-                Btn("-1", false) { val n = (cur.note - 1).coerceAtLeast(12); put(cur.copy(note = n)); Native.previewBass(b, n) }
-                Btn("+1", false) { val n = (cur.note + 1).coerceAtMost(84); put(cur.copy(note = n)); Native.previewBass(b, n) }
-                Btn("+12", false) { val n = (cur.note + 12).coerceAtMost(84); put(cur.copy(note = n)); Native.previewBass(b, n) }
-                Btn("GATE", cur.gate) { put(cur.copy(gate = !cur.gate)) }
+                // Bearbeiten wie beim Original: Schritt waehlen, Taste = Tonhoehe, danach springt der Cursor weiter
+                Label("EDIT", Pal.TxtDim, 9)
+                SevenSeg("%02d".format(sel + 1), 22.dp)
+                Btn("BACK", false) { sel = (sel + 15) % 16 }
+                Btn("STEP", false) { sel = (sel + 1) % 16 }
+                Btn("DOWN", false) { base = (base - 12).coerceAtLeast(24) }
+                Btn("UP", false) { base = (base + 12).coerceAtMost(60) }
                 Btn("ACC", cur.accent, Modifier, Pal.Red) { put(cur.copy(accent = !cur.accent)) }
                 Btn("SLD", cur.slide, Modifier, Pal.Green) { put(cur.copy(slide = !cur.slide)) }
+                Btn("REST", !cur.gate) { put(cur.copy(gate = false)); sel = (sel + 1) % 16 }
+                Label(noteName(base), Pal.Txt, 10)
+            }
+            Piano(base, if (compact) 15 else 15, if (cur.gate) cur.note else -1, Modifier.fillMaxWidth().height(if (compact) 44.dp else 64.dp)) { n ->
+                put(cur.copy(gate = true, note = n.coerceIn(12, 96)))
+                Native.previewBass(b, n)
+                sel = (sel + 1) % 16
             }
             val names = listOf("CUTOFF", "RESO", "ENVMOD", "DECAY", "ACCENT", "WAVE", "TUNE")
             val defs = listOf(0.35f, 0.6f, 0.6f, 0.4f, 0.7f, 0f, 0.5f)
