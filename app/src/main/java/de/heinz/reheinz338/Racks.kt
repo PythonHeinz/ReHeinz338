@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.font.FontWeight
@@ -77,7 +78,7 @@ fun PatternColumn(st: Studio, rack: Int, portrait: Boolean, modifier: Modifier) 
     val bank = sel / 8
     val len = Native.stepLen(rack)
     Column(modifier.zoneBg(z), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        TitleBar(HW.T.pattern, HW.C.patternTitle, inset = 4.dp, textSize = 8.5f, leading = { PowerKey(!Native.getMute(rack), 22.dp) { Native.setMute(rack, !Native.getMute(rack)); st.bump() } })
+        TitleBar(HW.T.pattern, HW.C.patternTitle, inset = 3.dp, textSize = 8f, leading = { PowerKey(!Native.getMute(rack), 18.dp) { Native.setMute(rack, !Native.getMute(rack)); st.bump() } })
         Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             HRow(4.dp) {
                 SevenSeg("${"ABCD"[bank]}${sel % 8 + 1}", d.seg)
@@ -235,17 +236,17 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
         }
         Silk(z)
         // Klaviatur-Modul im schwarzen Aussenrahmen: links PITCH MODE/CLEAR | 12 Tasten | rechts BACK/STEP
-        Row(Modifier.weight(1f).fillMaxWidth().border(1.5.dp, HW.C.bassBlackField)) {
+        Row(Modifier.fillMaxWidth().height(if (portrait) 115.dp else 105.dp).border(1.5.dp, HW.C.bassBlackField)) {
             Column(Modifier.width(side).fillMaxHeight()) {
-                Column(Modifier.weight(1f).fillMaxWidth().background(HW.C.bassBlackField), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
-                    Text("PITCH", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Text("MODE", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    Led(pitch, HW.C.ledRed)
-                    GrayKey(Modifier.width(30.dp).height(12.dp)) { pitch = !pitch }
+                Column(Modifier.weight(1.25f).fillMaxWidth().background(HW.C.bassBlackField), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                    Text("PITCH", color = Color.White, fontSize = 6.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("MODE", color = Color.White, fontSize = 6.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Box(Modifier.size(11.dp).background(HW.C.ledWell, CircleShape), contentAlignment = Alignment.Center) { Box(Modifier.size(5.5.dp).background(if (pitch) HW.C.ledOn else HW.C.ledOff, CircleShape)) }
+                    GrayKey(Modifier.width(30.dp).height(10.dp)) { pitch = !pitch }
                 }
-                Column(Modifier.weight(1f).fillMaxWidth().background(HW.C.bassSilver), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                Column(Modifier.weight(0.85f).fillMaxWidth().background(HW.C.bassSilver), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                     Text(HW.T.clear, color = Color.Black, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    GrayKey(Modifier.width(30.dp).height(12.dp)) { Native.clearPattern(b); sel = 0; pend = 0; st.bump() }
+                    GrayKey(Modifier.width(30.dp).height(10.dp)) { Native.clearPattern(b); sel = 0; pend = 0; st.bump() }
                 }
             }
             Box(Modifier.width(1.5.dp).fillMaxHeight().background(HW.C.bassBlackField))
@@ -275,15 +276,16 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
             Column(Modifier.width(side).fillMaxHeight().background(HW.C.bassSilver)) {
                 Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                     Text(HW.T.back, color = Color.Black, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    GrayKey(Modifier.width(30.dp).height(12.dp)) { sel = (ed + 15) % 16 }
+                    GrayKey(Modifier.width(30.dp).height(10.dp)) { sel = (ed + 15) % 16 }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(HW.C.bassBlackField))
                 Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                     Text(HW.T.step, color = Color.Black, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    GrayKey(Modifier.width(40.dp).height(16.dp)) { sel = (ed + 1) % 16 }
+                    GrayKey(Modifier.width(40.dp).height(14.dp)) { sel = (ed + 1) % 16 }
                 }
             }
         }
+        Box(Modifier.weight(1f).fillMaxWidth().background(HW.C.chassisBg))
     }
 }
 
