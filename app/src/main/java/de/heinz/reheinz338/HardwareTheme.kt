@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.dp
  * Zentrale Gestaltungsdatei: ALLE Farben, Material-Verlaeufe, LED-Farben, Schriftgroessen,
  * Masse und Beschriftungen der Hardware-Oberflaeche stehen hier. Die Komponenten enthalten keine eigenen Farbwerte.
  */
-enum class KnobStyle { SILVER, DARK, RED, BLACK }
+enum class KnobStyle { SILVER, DARK, RED, BLACK, WHITE }
 
 /** Eine Gehaeusezone (Rack, Leiste, Turm) mit ihren Flaechenfarben. */
 class Zone(
@@ -37,7 +37,7 @@ object HW {
         val steelShadow = Color(0xFF0E1012)
         val appBackground = Color(0xFF15110E)
         // Titelbalken
-        val patternTitle = Color(0xFF8E2F3A)
+        val patternTitle = Color(0xFFA83232)
         val mixTitle = Color(0xFF6E8A3A)
         val fxTitle = Color(0xFF2E6A8A)
         val masterTitle = Color(0xFF8A7A2C)
@@ -67,13 +67,13 @@ object HW {
         val pianoActive = Color(0xFFFFB020)
         // Step-Taster Drum 1 (vier Farbgruppen)
         val d1Group = listOf(Color(0xFFC83228), Color(0xFFD86820), Color(0xFFE0B828), Color(0xFFE6E2D6))
-        val d1PadOff = Color(0xFF3A3C41)
+        val d1PadOff = Color(0xFF282A2E)
         // Step-Taster Drum 2
         val d2Pad = Color(0xFFC2BCB0)
         val d2PadLed = Color(0xFFD83228)
         val d2PadOn = Color(0xFFFFB347)
         val padLed = Color(0xFFFFF4D0)
-        val padPlayLift = 0.28f
+        val padPlayLift = 0.45f
         // Bass-Schritttaster
         val bassPadOff = Color(0xFF9EA4AB)
         val bassPadOn = Color(0xFFFFB020)
@@ -84,6 +84,16 @@ object HW {
         val knobSilverBottom = Color(0xFF7C838A)
         val knobDarkTop = Color(0xFF3C424A)
         val knobDarkBottom = Color(0xFF2C3036)
+        val knobWhiteTop = Color(0xFFF2F4F7)
+        val knobWhiteBottom = Color(0xFFC8CDD3)
+        val drum1LabelBadgeBg = Color(0xFFDCD6C2)
+        val drum1LabelBadgeText = Color(0xFF1E2024)
+        val backlightPatternCore = Color(0xFFFFFFFF)
+        val backlightPatternEdge = Color(0xFF9AB4CC)
+        val backlightBankCore = Color(0xFFFF9A8A)
+        val backlightBankEdge = Color(0xFF8E1E1E)
+        val slideSwitchBody = Color(0xFF22252A)
+        val slideSwitchGroove = Color(0xFF555B64)
         val knobRedTop = Color(0xFFE04A3C)
         val knobRedBottom = Color(0xFFC83228)
         val knobBlackTop = Color(0xFF3A3A3C)
@@ -109,7 +119,7 @@ object HW {
         val shaft = Color(0xFF14161A)
         val wellFill = Color(0xFF1A1C20)
         val grainLight = Color(0x0EFFFFFF)
-        val grainDark = Color(0x2A000000)
+        val grainDark = Color(0x38000000)
         val screwTop = Color(0xFFB8BDC3)
         val screwBottom = Color(0xFF6A7078)
         val screwSlot = Color(0xFF22262A)
@@ -166,6 +176,8 @@ object HW {
         const val patternSong = "PATTERN / SONG"
         const val bar = "BAR"
         const val loop = "LOOP"
+        const val song = "SONG"
+        const val ptrn = "PTRN"
         const val start = "START"
         const val length = "LENGTH"
         const val setBar = "TAKT"
@@ -191,6 +203,8 @@ object HW {
         const val step = "STEP"
         const val rest = "REST"
         // Drums
+        val drum1Cols = listOf("AC", "BD", "SD", "LT", "MT", "HT", "RS", "CP", "CB", "CY", "OH", "CH")
+        val drum2Cols = listOf("AC", "BD", "SD", "LT", "MT", "HT", "RS", "CP", "CH", "OH", "CC")
         val drumNames = listOf("BD", "SD", "LT", "MT", "HT", "RS", "CP", "CB", "CY", "OH", "CH")
         val drumLongNames = listOf("BASS", "SNARE", "LO TOM", "MID TOM", "HI TOM", "RIM", "CLAP", "COWBELL", "CYMBAL", "OPEN HAT", "CLOSED HAT")
         const val level = "LEVEL"
@@ -211,7 +225,8 @@ object HW {
         const val bp = "BP"
         const val lp = "LP"
         const val on = "ON"
-        const val triplet = "TRIPLET"
+        const val triplet = "TRIOLE"
+        const val eighth = "ACHTEL"
         const val mode = "MODE"
         const val fback = "F.BACK"
         const val dpan = "PAN"
@@ -232,18 +247,27 @@ object HW {
         const val knobDiameterDp = 30f      // Regler im FOKUS Querformat
         const val stepPadHeightDp = 34f     // Schritt-Taster FOKUS Querformat
         const val fontScale = 1.0f          // Faktor auf alle Schriftgroessen
-        const val bevelWidthDp = 1f         // Kantenbreite von Tastern und Gehaeuse
+        const val bevelWidthDp = 1.5f         // Kantenbreite von Tastern und Gehaeuse
         const val zoomKnobDp = 44f          // Regler im Zoom-Panel (Bass, FX)
         const val zoomDrumKnobDp = 34f      // Regler im Drum-Zoom-Panel
         const val wallPatternDp = 128f      // Breite der Pattern-Spalte in der Wand
         const val wallMixDp = 110f          // Breite des MIX-Streifens in der Wand
         const val wallFxDp = 150f           // Breite des FX-Blocks in der Wand
         const val wallKnobDp = 20f          // Mini-Regler in der Wand
+        const val pianoKeyCornerDp = 3.5f   // abgerundete untere Tastenecken
+        const val pianoStemWidthDp = 6f     // Silber-Tastersteg auf jeder Klaviertaste
+        const val slideSwitchWidthDp = 26f  // Laenge des Schiebeschalters (dp)
+        const val slideSwitchGrooves = 4    // Riffeln auf dem Schieber
+        const val drum1MiniKnobDp = 18f
+        const val drum1SelectorDp = 38f     // 12-Positionen-Drehwahlschalter DRUM 1
+        const val drum2MiniKnobDp = 16f
+        const val backlightOffsetX = 0.62f  // Gluehkern, Anteil der Breite
+        const val backlightOffsetY = 0.65f  // Gluehkern, Anteil der Hoehe
         const val wallKeyTextSize = 7.5f    // Tastertext in den MIX-Streifen der Wand (sp)
         const val titleInsetDp = 14f        // Einzug der Titelbalken (Schrauben)
         const val railWidthDp = 84f         // Rack-Leiste im FOKUS Querformat
         const val silkscreenTextSize = 8.5f // Siebdruck-Beschriftung (sp)
-        const val silkLetterSpacing = 0.5f  // Sperrung der Beschriftung (sp)
+        const val silkLetterSpacing = 0.8f  // Sperrung der Beschriftung (sp)
         const val silkLineDp = 0.8f         // Siebdruck-Trennlinien
         const val buttonInsetPadding = 2f   // Rand zwischen Taster und dunklem Schacht (dp)
         const val ledDotSize = 3.5f         // Status-LED-Punkt im Taster (dp)

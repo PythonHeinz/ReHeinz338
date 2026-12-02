@@ -1,7 +1,13 @@
 package de.heinz.reheinz338
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -77,14 +83,14 @@ fun PatternColumn(st: Studio, rack: Int, portrait: Boolean, modifier: Modifier) 
             }
             Silk(z)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (b in 0 until 4) Btn("ABCD"[b].toString(), bank == b, z, Modifier.weight(1f), h = d.keyH) { Native.selectPattern(rack, b * 8 + sel % 8); st.bump() }
+                for (b in 0 until 4) Btn("ABCD"[b].toString(), bank == b, z, Modifier.weight(1f), h = d.keyH, glow = HW.C.backlightBankCore to HW.C.backlightBankEdge, glowText = HW.C.selection) { Native.selectPattern(rack, b * 8 + sel % 8); st.bump() }
             }
             for (rowIdx in 0 until 2) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (k in 0 until 4) {
                         val n = rowIdx * 4 + k
                         val idx = bank * 8 + n
-                        Btn("${n + 1}", sel == idx, z, Modifier.weight(1f), if (playing == idx && sel != idx) HW.C.ledGreen else HW.C.keyActive, d.keyH) {
+                        Btn("${n + 1}", sel == idx, z, Modifier.weight(1f), if (playing == idx && sel != idx) HW.C.ledGreen else HW.C.keyActive, d.keyH, glow = HW.C.backlightPatternCore to HW.C.backlightPatternEdge, glowText = HW.C.selection) {
                             if (copyMode) { Native.copyPattern(rack, idx); copyMode = false } else Native.selectPattern(rack, idx)
                             st.bump()
                         }
@@ -244,7 +250,7 @@ fun BassKnobs(b: Int, knob: Dp, z: Zone) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         var sq by remember { mutableStateOf(Native.getBassParam(b, 5) > 0.5f) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Btn(if (sq) HW.T.square else HW.T.saw, sq, z, Modifier.width(48.dp), HW.C.ledAmber, HW.S.keyHeight) { sq = !sq; Native.setBassParam(b, 5, if (sq) 1f else 0f) }
+            SlideSwitch(sq, z, leftIcon = { WaveIcon(false, z.label) }, rightIcon = { WaveIcon(true, z.label) }) { sq = !sq; Native.setBassParam(b, 5, if (sq) 1f else 0f) }
             Label(HW.T.waveform, z.label)
         }
         for (i in 0 until 6) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -253,52 +259,86 @@ fun BassKnobs(b: Int, knob: Dp, z: Zone) {
     }
 }
 
+/** Spalten des Potifelds: Kuerzel und Stimme (-1 = AC, Akzent-Pegel). DRUM 1: AC + 11 Stimmen; DRUM 2: AC + 10 Stimmen (CC = Becken). */
+private fun drumCols(machine: Int): List<Pair<String, Int>> =
+    if (machine == 0) HW.T.drum1Cols.mapIndexed { i, n -> n to i - 1 }
+    else HW.T.drum2Cols.zip(listOf(-1, 0, 1, 2, 3, 4, 5, 6, 10, 9, 8))
+
+/**
+ * Potifeld der Drums: Kopfzeile (Spaltenname, antippen = Spur waehlen und anhoeren), LEVEL, TUNE, DECAY.
+ * AC regelt die Lautstaerke akzentuierter Schritte. scroll = feste Spaltenbreite, seitlich verschiebbar (Hochformat).
+ */
 @Composable
-fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
-    st.track()
-    val d = dimFor(portrait)
-    val rack = 2 + machine
-    val z = if (machine == 0) HW.Drum1 else HW.Drum2
-    var voice by remember { mutableIntStateOf(0) }
-    val cursor = st.rackStep[rack]
-    RackFrame(st, rack, portrait, z, HW.T.rackNames[rack], if (machine == 0) HW.C.steelFrame else HW.C.drum2Head) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (v in 0 until 11) Btn(HW.T.drumNames[v], voice == v, z, Modifier.weight(1f), HW.C.keyActive, d.keyH) {
-                voice = v
-                Native.previewDrum(machine, v)
-            }
+fun DrumKnobField(machine: Int, sel: Int, onSel: (Int) -> Unit, z: Zone, scroll: Boolean, modifier: Modifier = Modifier) {
+    val cols = drumCols(machine)
+    val kd = (if (machine == 0) HW.G.drum1MiniKnobDp else HW.G.drum2MiniKnobDp).dp
+    val rowH = kd + 6.dp
+    val lvl = if (machine == 0) KnobStyle.RED else z.knob
+    val tun = if (machine == 0) KnobStyle.WHITE else z.knob
+    val mod = if (scroll) modifier.horizontalScroll(rememberScrollState()) else modifier
+    Row(mod, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(Modifier.width(34.dp), horizontalAlignment = Alignment.End) {
+            Spacer(Modifier.height(20.dp))
+            for (t in listOf(HW.T.level, HW.T.tune, HW.T.decay)) Box(Modifier.height(rowH), contentAlignment = Alignment.CenterEnd) { Label(t, z.label, 7f) }
         }
-        StepGrid(2, null, Modifier.weight(1f)) { s ->
-            val on = Native.getDrumStep(machine, voice, s)
-            val toggle = { Native.setDrumStep(machine, voice, s, !on); st.bump() }
-            if (machine == 0) {
-                val g = HW.C.d1Group[s / 4]
-                Pad(on, cursor == s, false, "", g.copy(alpha = 0.22f), lerp(g, Color.White, 0.25f), Modifier.weight(1f).fillMaxHeight(), HW.C.padLed) { toggle() }
-            } else {
-                Pad(on, cursor == s, false, "", HW.C.d2Pad, HW.C.d2PadOn, Modifier.weight(1f).fillMaxHeight(), HW.C.d2PadLed) { toggle() }
-            }
-        }
-        Silk(z)
-        Label(HW.T.acc, z.label)
-        StepGrid(1, if (portrait) 26.dp else 18.dp) { s ->
-            Pad(Native.getDrumAccent(machine, s), cursor == s, false, "", HW.C.d1PadOff, HW.C.ledAmber, Modifier.weight(1f).fillMaxHeight()) {
-                Native.setDrumAccent(machine, s, !Native.getDrumAccent(machine, s))
-                st.bump()
-            }
-        }
-        Silk(z)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            Label(HW.T.drumLongNames[voice], z.label, HW.S.labelBig)
-            key(voice) {
-                Knob(HW.T.level, Native.getDrumParam(machine, voice, 0), 0.8f, d.knob, z) { Native.setDrumParam(machine, voice, 0, it) }
-                Knob(HW.T.tune, Native.getDrumParam(machine, voice, 1), 0.5f, d.knob, z) { Native.setDrumParam(machine, voice, 1, it) }
-                Knob(HW.T.decay, Native.getDrumParam(machine, voice, 2), 0.5f, d.knob, z) { Native.setDrumParam(machine, voice, 2, it) }
+        for ((i, col) in cols.withIndex()) {
+            val v = col.second
+            val cm = if (scroll) Modifier.width(38.dp) else Modifier.weight(1f)
+            Column(cm, horizontalAlignment = Alignment.CenterHorizontally) {
+                val shape = RoundedCornerShape(2.dp)
+                val hm = Modifier.padding(horizontal = 2.dp, vertical = 1.dp).fillMaxWidth().height(18.dp)
+                    .background(if (machine == 0) HW.C.drum1LabelBadgeBg else HW.C.drum2Head, shape)
+                    .border(if (sel == i) 1.5.dp else 0.dp, if (sel == i) HW.C.ledAmber else Color.Transparent, shape)
+                    .clickable { onSel(i); if (v >= 0) Native.previewDrum(machine, v) }
+                Box(hm, contentAlignment = Alignment.Center) {
+                    Text(col.first, color = if (machine == 0) HW.C.drum1LabelBadgeText else HW.C.titleText, fontSize = (7.5f * HW.G.fontScale).sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                }
+                key(i) {
+                    if (v < 0) Knob("", Native.getAccentLevel(), 1f, kd, z, lvl) { Native.setAccentLevel(it) }
+                    else Knob("", Native.getDrumParam(machine, v, 0), 0.8f, kd, z, lvl) { Native.setDrumParam(machine, v, 0, it) }
+                    if (v < 0) { Spacer(Modifier.height(rowH)); Spacer(Modifier.height(rowH)) }
+                    else {
+                        Knob("", Native.getDrumParam(machine, v, 1), 0.5f, kd, z, tun) { Native.setDrumParam(machine, v, 1, it) }
+                        Knob("", Native.getDrumParam(machine, v, 2), 0.5f, kd, z, tun) { Native.setDrumParam(machine, v, 2, it) }
+                    }
+                }
             }
         }
     }
 }
 
-/** Rack-Leiste im Querformat (FOKUS): Umschalter mit Status (Pattern, Abspiel-LED) und Mute/Solo jedes Racks. */
+@Composable
+fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
+    st.track()
+    val rack = 2 + machine
+    val z = if (machine == 0) HW.Drum1 else HW.Drum2
+    var sel by remember { mutableIntStateOf(1) }
+    val cols = drumCols(machine)
+    val voice = cols[sel.coerceIn(0, cols.size - 1)].second
+    val cursor = st.rackStep[rack]
+    RackFrame(st, rack, portrait, z, HW.T.rackNames[rack], if (machine == 0) HW.C.steelFrame else HW.C.drum2Head) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { DrumKnobField(machine, sel, { sel = it }, z, portrait, Modifier.fillMaxWidth()) }
+            if (machine == 0) RotarySelector(HW.T.drum1Cols, sel, z) { sel = it; val v = it - 1; if (v >= 0) Native.previewDrum(0, v) }
+        }
+        Label(if (voice < 0) HW.T.acc else HW.T.drumLongNames[voice], z.label, HW.S.labelBig)
+        if (machine == 1) Spacer(Modifier.weight(1f))
+        StepGrid(1, if (machine == 1) (if (portrait) 40.dp else 36.dp) else null, if (machine == 0) Modifier.weight(1f) else Modifier) { s ->
+            val on = if (voice < 0) Native.getDrumAccent(machine, s) else Native.getDrumStep(machine, voice, s)
+            val toggle = {
+                if (voice < 0) Native.setDrumAccent(machine, s, !on) else Native.setDrumStep(machine, voice, s, !on)
+                st.bump()
+            }
+            if (machine == 0) {
+                val g = HW.C.d1Group[s / 4]
+                Pad(on, cursor == s, false, "", HW.C.d1PadOff, lerp(g, Color.White, 0.25f), Modifier.weight(1f).fillMaxHeight(), HW.C.padLed) { toggle() }
+            } else {
+                Pad(on, cursor == s, false, "", HW.C.d2Pad, HW.C.d2PadOn, Modifier.weight(1f).fillMaxHeight(), HW.C.d2PadLed, ledBar = true) { toggle() }
+            }
+        }
+    }
+}
+
 @Composable
 fun RackRail(st: Studio, modifier: Modifier) {
     st.track()
@@ -369,7 +409,7 @@ fun FxPcf(d: Dim) {
             Btn("-", false, z, Modifier.width(22.dp), h = d.keyH) { pat = (pat + 23) % 24; Native.setPcfPattern(pat) }
             SevenSeg("%02d".format(pat + 1), d.seg)
             Btn("+", false, z, Modifier.width(22.dp), h = d.keyH) { pat = (pat + 1) % 24; Native.setPcfPattern(pat) }
-            Btn(if (lp) HW.T.lp else HW.T.bp, false, z, Modifier.weight(1f), h = d.keyH) { lp = !lp; Native.setFx(Fx.PCF_MODE, if (lp) 0f else 1f) }
+            Rocker(HW.T.lp, HW.T.bp, !lp, z, Modifier.weight(1f), d.keyH) { lp = !lp; Native.setFx(Fx.PCF_MODE, if (lp) 0f else 1f) }
         }
         val ids = intArrayOf(Fx.PCF_FREQ, Fx.PCF_RESO, Fx.PCF_DEPTH, Fx.PCF_MIX)
         val defs = floatArrayOf(0.5f, 0.4f, 0.5f, 0.6f)
@@ -396,7 +436,7 @@ fun FxDelay(d: Dim) {
             SevenSeg("%02d".format(n), d.seg)
             Btn("+", false, z, Modifier.width(22.dp), h = d.keyH) { setSteps(n + 1) }
             Label(HW.T.steps, z.label)
-            Btn(HW.T.triplet, trip, z, Modifier.weight(1f), HW.C.ledAmber, d.keyH) { trip = !trip; Native.setFx(Fx.DLY_MODE, if (trip) 1f else 0f) }
+            Rocker(HW.T.eighth, HW.T.triplet, trip, z, Modifier.weight(1f), d.keyH) { trip = !trip; Native.setFx(Fx.DLY_MODE, if (trip) 1f else 0f) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Knob(HW.T.dpan, Native.getFx(Fx.DLY_PAN), 0.5f, d.knob, z) { Native.setFx(Fx.DLY_PAN, it) }

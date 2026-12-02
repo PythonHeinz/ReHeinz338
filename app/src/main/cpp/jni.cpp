@@ -358,4 +358,12 @@ JNIEXPORT void JNICALL FN(loadDemoProject)(JNIEnv*, jobject) {
     if (auto* e = g.engine()) e->loadDemoProject();
 }
 
+JNIEXPORT void JNICALL FN(setAccentLevel)(JNIEnv*, jobject, jfloat v) {
+    if (auto* e = g.engine()) e->setAccentLevel(v);
+}
+JNIEXPORT jfloat JNICALL FN(getAccentLevel)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->accentLevel01() : 1.f;
+}
+
 }  // extern "C"

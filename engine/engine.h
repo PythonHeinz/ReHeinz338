@@ -72,6 +72,10 @@ public:
     void setBpm(float b) { bpm_.store(std::min(180.f, std::max(60.f, b))); }
     void setShuffle(float v01) { shuffle_.store(std::min(1.f, std::max(0.f, v01)) * 0.34f); }
 
+    /** Lautstaerke akzentuierter Drum-Schritte (0.72..1.0 -> Regler 0..1). */
+    void setAccentLevel(float v01) { accentLevel_.store(0.72f + 0.28f * std::min(1.f, std::max(0.f, v01))); }
+    float accentLevel01() const { return (accentLevel_.load() - 0.72f) / 0.28f; }
+
     // ---- Kanalzug ----
     void setGain(int ch, float v) { if (ch >= 0 && ch < CH_COUNT) gain_[ch].store(std::min(1.f, std::max(0.f, v))); }
     float gain(int ch) const { return gain_[ch & 3].load(); }
@@ -339,7 +343,7 @@ public:
             d909_.setParam(v, DP_LEVEL, 0.8f); d909_.setParam(v, DP_TUNE, 0.5f); d909_.setParam(v, DP_DECAY, 0.5f);
         }
         fx_.resetParams();
-        bpm_.store(124.f); shuffle_.store(0.f);
+        bpm_.store(124.f); shuffle_.store(0.f); accentLevel_.store(1.f);
         songMode_.store(false); loopOn_.store(false); loopStart_.store(0); loopLen_.store(1); songLen_.store(4);
         setBar(0);
     }
@@ -390,8 +394,8 @@ private:
                 const bool accent = (dp.accent.load() >> ls) & 1;
                 for (int d = 0; d < D_COUNT; ++d)
                     if ((dp.steps[d].load() >> ls) & 1) {
-                        if (m == 0) d808_.trigger(d, accent ? 1.0f : 0.72f);
-                        else d909_.trigger(d, accent ? 1.0f : 0.72f);
+                        if (m == 0) d808_.trigger(d, accent ? accentLevel_.load() : 0.72f);
+                        else d909_.trigger(d, accent ? accentLevel_.load() : 0.72f);
                     }
             }
         }
@@ -433,7 +437,7 @@ private:
     std::atomic<int> selPat_[RACK_COUNT], playPat_[RACK_COUNT], stepLen_[RACK_COUNT], curRack_[RACK_COUNT];
     std::atomic<bool> mute_[RACK_COUNT], solo_[RACK_COUNT], pcfSend_[RACK_COUNT], distSend_[RACK_COUNT], compSend_[RACK_COUNT];
     std::atomic<float> delaySend_[RACK_COUNT], gain_[RACK_COUNT], pan_[RACK_COUNT], panL_[RACK_COUNT], panR_[RACK_COUNT];
-    std::atomic<float> bpm_{124.f}, shuffle_{0.f};
+    std::atomic<float> bpm_{124.f}, shuffle_{0.f}, accentLevel_{1.f};
     std::atomic<bool> startReq_{false}, stopReq_{false}, playing_{false};
     std::atomic<bool> songMode_{false}, loopOn_{false};
     std::atomic<int> curStep_{-1}, songBar_{0}, startBar_{0}, jumpReq_{-1}, songLen_{4}, loopStart_{0}, loopLen_{1};

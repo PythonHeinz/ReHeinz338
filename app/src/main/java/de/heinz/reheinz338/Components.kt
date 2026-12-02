@@ -1,5 +1,6 @@
 package de.heinz.reheinz338
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -133,7 +134,7 @@ fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boo
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text, color = HW.C.titleText, fontSize = (HW.S.title * HW.G.fontScale).sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
-        if (led != null) Led(led, HW.C.ledGreen, 6.dp)
+        if (led != null) StatusWindow(led)
     }
 }
 
@@ -147,6 +148,7 @@ internal fun knobColors(s: KnobStyle): Pair<Color, Color> = when (s) {
     KnobStyle.DARK -> HW.C.knobDarkTop to HW.C.knobDarkBottom
     KnobStyle.RED -> HW.C.knobRedTop to HW.C.knobRedBottom
     KnobStyle.BLACK -> HW.C.knobBlackTop to HW.C.knobBlackBottom
+    KnobStyle.WHITE -> HW.C.knobWhiteTop to HW.C.knobWhiteBottom
 }
 
 /** Drehregler: senkrecht ziehen, Doppeltipp = Grundwert. Wert 0..1. Skalenstriche und weisser Zeiger. */
@@ -236,18 +238,18 @@ fun SevenSeg(text: String, height: Dp) {
 
 /** Kompakter 3D-Taster in dunklem Schacht. Zustand 'on' = gedrueckt + LED-Punkt in 'onColor'; fill = Taster ganz einfaerben (Reiter, Auswahl). */
 @Composable
-fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, onColor: Color = HW.C.keyActive, h: Dp = HW.S.keyHeight, fill: Boolean = false, textSize: Float = HW.S.key.toFloat(), onClick: () -> Unit) {
+fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, onColor: Color = HW.C.keyActive, h: Dp = HW.S.keyHeight, fill: Boolean = false, textSize: Float = HW.S.key.toFloat(), glow: Pair<Color, Color>? = null, glowText: Color? = null, onClick: () -> Unit) {
     val inset = HW.G.buttonInsetPadding.dp
     val outer = if (h.isSpecified) modifier.height(h) else modifier
     Box(outer.background(HW.C.shaft, RoundedCornerShape(3.dp)).clickable(onClick = onClick).padding(inset)) {
         val keyShape = RoundedCornerShape(2.dp)
         Box(
-            Modifier.fillMaxSize()
-                .background(if (fill && on) Brush.verticalGradient(listOf(onColor, onColor)) else HW.keyBrush(zone, on), keyShape)
+            Modifier.fillMaxSize().clip(keyShape)
+                .then(if (glow != null && on) Modifier.backlight(glow.first, glow.second) else Modifier.background(if (fill && on) Brush.verticalGradient(listOf(onColor, onColor)) else HW.keyBrush(zone, on), keyShape))
                 .border(HW.G.bevelWidthDp.dp, if (on) HW.C.bevelShadow else HW.C.bevelLight, keyShape),
             contentAlignment = Alignment.Center
         ) {
-            Text(text, color = if (fill && on) HW.C.titleText else zone.keyText, fontSize = (textSize * HW.G.fontScale).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 1.dp))
+            Text(text, color = if (glow != null && on && glowText != null) glowText else if (fill && on) HW.C.titleText else zone.keyText, fontSize = (textSize * HW.G.fontScale).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 1.dp))
             if (!fill) Box(Modifier.align(if (h.isSpecified && h >= 26.dp) Alignment.TopCenter else Alignment.TopEnd).padding(top = 1.5.dp, end = if (h.isSpecified && h >= 26.dp) 0.dp else 2.dp)) { LedDot(on, onColor) }
         }
     }
@@ -255,7 +257,7 @@ fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, on
 
 /** Gummi-Schritttaster mit optionaler LED. 'offColor'/'onColor' kommen aus dem Theme der aufrufenden Zone. */
 @Composable
-fun Pad(on: Boolean, playhead: Boolean, selected: Boolean, label: String, offColor: Color, onColor: Color, modifier: Modifier, ledColor: Color? = null, onClick: () -> Unit) {
+fun Pad(on: Boolean, playhead: Boolean, selected: Boolean, label: String, offColor: Color, onColor: Color, modifier: Modifier, ledColor: Color? = null, ledBar: Boolean = false, onClick: () -> Unit) {
     val color = when {
         on && playhead -> HW.C.bassPadPlay
         on -> onColor
@@ -270,7 +272,11 @@ fun Pad(on: Boolean, playhead: Boolean, selected: Boolean, label: String, offCol
         contentAlignment = Alignment.Center
     ) {
         if (label.isNotEmpty()) Text(label, color = HW.C.selection, fontSize = (HW.S.note * HW.G.fontScale).sp, maxLines = 1, softWrap = false)
-        if (ledColor != null) Box(Modifier.align(Alignment.TopCenter).padding(top = 3.dp)) { Led(on || playhead, if (on) ledColor else HW.C.ledAmber, 6.dp) }
+        if (ledColor != null && ledBar) {
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 3.dp).fillMaxWidth(0.78f).height(5.dp)
+                .background(if (on) ledColor else if (playhead) HW.C.ledAmber else HW.C.ledOffDark, RoundedCornerShape(1.5.dp))
+                .border(1.dp, HW.C.steelShadow, RoundedCornerShape(1.5.dp)))
+        } else if (ledColor != null) Box(Modifier.align(Alignment.TopCenter).padding(top = 3.dp)) { Led(on || playhead, if (on) ledColor else HW.C.ledAmber, 6.dp) }
     }
 }
 
@@ -381,9 +387,20 @@ fun Piano(baseNote: Int, whites: Int, active: Int, modifier: Modifier, onKey: (I
     ) {
         val w = this.size.width / whites
         val h = this.size.height
-        for (i in 0 until whites) drawRect(if (whiteNote(i) == active) HW.C.pianoActive else HW.C.pianoWhite, Offset(i * w + 1f, 0f), Size(w - 2f, h))
+        val cr = HW.G.pianoKeyCornerDp.dp.toPx()
+        val stemW = HW.G.pianoStemWidthDp.dp.toPx()
+        fun key(x: Float, kw: Float, kh: Float, col: Color, on: Boolean, stemColor: Color) {
+            val p = androidx.compose.ui.graphics.Path().apply {
+                addRoundRect(androidx.compose.ui.geometry.RoundRect(x, 0f, x + kw, kh, CornerRadius(0f), CornerRadius(0f), CornerRadius(cr), CornerRadius(cr)))
+            }
+            drawPath(p, col)
+            val cx = x + kw / 2f
+            drawCircle(if (on) HW.C.ledAmber else HW.C.ledOffDark, 2.2.dp.toPx(), Offset(cx, 5.dp.toPx()))
+            drawRect(Brush.horizontalGradient(listOf(HW.C.knobSilverBottom, HW.C.knobSilverTop, HW.C.knobSilverBottom), cx - stemW / 2f, cx + stemW / 2f), Offset(cx - stemW / 2f, 9.dp.toPx()), Size(stemW, kh * 0.32f))
+        }
+        for (i in 0 until whites) key(i * w + 1f, w - 2f, h, if (whiteNote(i) == active) HW.C.pianoActive else HW.C.pianoWhite, whiteNote(i) == active, HW.C.knobSilverTop)
         for (i in 0 until whites) if (hasBlackAfter(i, whites))
-            drawRect(if (whiteNote(i) + 1 == active) HW.C.pianoActive else HW.C.pianoBlack, Offset((i + 1) * w - w * 0.3f, 0f), Size(w * 0.6f, h * 0.62f))
+            key((i + 1) * w - w * 0.3f, w * 0.6f, h * 0.62f, if (whiteNote(i) + 1 == active) HW.C.pianoActive else HW.C.pianoBlack, whiteNote(i) + 1 == active, HW.C.knobSilverTop)
     }
 }
 

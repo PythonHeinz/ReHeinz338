@@ -76,13 +76,13 @@ private fun WallPattern(st: Studio, rack: Int, modifier: Modifier) {
     val bank = sel / 8
     Column(modifier.zoneBg(z).padding(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            for (b in 0 until 4) Btn("ABCD"[b].toString(), bank == b, z, Modifier.weight(1f).fillMaxHeight(), h = Dp.Unspecified) { Native.selectPattern(rack, b * 8 + sel % 8); st.bump() }
+            for (b in 0 until 4) Btn("ABCD"[b].toString(), bank == b, z, Modifier.weight(1f).fillMaxHeight(), h = Dp.Unspecified, glow = HW.C.backlightBankCore to HW.C.backlightBankEdge, glowText = HW.C.selection) { Native.selectPattern(rack, b * 8 + sel % 8); st.bump() }
         }
         for (rowIdx in 0 until 2) {
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (k in 0 until 4) {
                     val idx = bank * 8 + rowIdx * 4 + k
-                    Btn("${rowIdx * 4 + k + 1}", sel == idx, z, Modifier.weight(1f).fillMaxHeight(), if (playing == idx && sel != idx) HW.C.ledGreen else HW.C.keyActive, Dp.Unspecified) {
+                    Btn("${rowIdx * 4 + k + 1}", sel == idx, z, Modifier.weight(1f).fillMaxHeight(), if (playing == idx && sel != idx) HW.C.ledGreen else HW.C.keyActive, Dp.Unspecified, glow = HW.C.backlightPatternCore to HW.C.backlightPatternEdge, glowText = HW.C.selection) {
                         Native.selectPattern(rack, idx); st.bump()
                     }
                 }
@@ -230,20 +230,8 @@ private fun ZoomOverlay(st: Studio, z: Zoom, rects: HashMap<Zoom, Rect>, areaPos
     }
 }
 
-/** Alle 11 Instrumente nebeneinander: LEVEL, TUNE, DECAY. Antippen des Namens hoert das Instrument an. */
+/** Alle Spalten nebeneinander (AC, LEVEL, TUNE, DECAY). Antippen des Namens hoert das Instrument an. */
 @Composable
 private fun DrumZoom(m: Int, z: Zone) {
-    val kd = (HW.G.zoomDrumKnobDp * HW.G.zoomPanelScale).dp
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        Column(horizontalAlignment = Alignment.End) {
-            Spacer(Modifier.height(22.dp))
-            for (t in listOf(HW.T.level, HW.T.tune, HW.T.decay)) Box(Modifier.height(kd + 6.dp), contentAlignment = Alignment.CenterEnd) { Label(t, z.label) }
-        }
-        for (v in 0 until 11) Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Btn(HW.T.drumNames[v], false, z, Modifier.fillMaxWidth().padding(horizontal = 1.dp), h = 22.dp) { Native.previewDrum(m, v) }
-            Knob("", Native.getDrumParam(m, v, 0), 0.8f, kd, z) { Native.setDrumParam(m, v, 0, it) }
-            Knob("", Native.getDrumParam(m, v, 1), 0.5f, kd, z) { Native.setDrumParam(m, v, 1, it) }
-            Knob("", Native.getDrumParam(m, v, 2), 0.5f, kd, z) { Native.setDrumParam(m, v, 2, it) }
-        }
-    }
+    DrumKnobField(m, -1, { }, z, false, Modifier.fillMaxWidth())
 }

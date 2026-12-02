@@ -89,6 +89,8 @@ object Native {
     external fun setPatBass(bass: Int, pat: Int, step: Int, packed: Int)
     external fun getPatDrum(machine: Int, pat: Int, voice: Int): Int
     external fun setPatDrum(machine: Int, pat: Int, voice: Int, mask: Int)
+    external fun setAccentLevel(v: Float)
+    external fun getAccentLevel(): Float
     external fun resetProject()
     external fun loadDemoProject()
 }

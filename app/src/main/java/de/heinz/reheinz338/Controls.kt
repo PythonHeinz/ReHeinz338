@@ -1,0 +1,188 @@
+package de.heinz.reheinz338
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Radialer Gluehkern, dezentriert (Hinterleuchtung von Pattern-, Bank-Tasten und Statusfenstern). */
+fun Modifier.backlight(core: Color, edge: Color): Modifier = this.drawBehind {
+    drawRect(
+        Brush.radialGradient(
+            listOf(core, edge),
+            center = Offset(size.width * HW.G.backlightOffsetX, size.height * HW.G.backlightOffsetY),
+            radius = size.maxDimension * 0.9f
+        )
+    )
+}
+
+/** Kleines Statusfenster (Titelbalken) mit dezentriertem Gluehkern. */
+@Composable
+fun StatusWindow(on: Boolean, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(2.dp)
+    Box(
+        modifier.size(12.dp, 7.dp).clip2(shape)
+            .then(if (on) Modifier.backlight(HW.C.backlightPatternCore, HW.C.backlightPatternEdge) else Modifier.background(HW.C.ledOffDark))
+            .border(1.dp, HW.C.steelShadow, shape)
+    )
+}
+
+/** Metall-Kippschalter: runder Hebel in senkrechtem Schlitz; 'on' = Hebel oben. */
+@Composable
+fun ToggleSwitch(on: Boolean, zone: Zone, modifier: Modifier = Modifier, onToggle: () -> Unit) {
+    Canvas(modifier.size(16.dp, 28.dp).clickable(onClick = onToggle)) {
+        val w = size.width; val h = size.height
+        val slotW = w * 0.42f
+        drawRoundRect(HW.C.shaft, Offset((w - slotW) / 2f, 1f), Size(slotW, h - 2f), CornerRadius(slotW / 2f))
+        val r = w * 0.40f
+        val cy = if (on) r + 1f else h - r - 1f
+        drawCircle(HW.C.knobShadow.copy(alpha = 0.4f), r, Offset(w / 2f + 1.5f, cy + 2f))
+        drawCircle(Brush.radialGradient(listOf(HW.C.knobSilverTop, HW.C.knobSilverBottom), Offset(w / 2f - r * 0.3f, cy - r * 0.3f), r * 1.5f), r, Offset(w / 2f, cy))
+        drawCircle(HW.C.steelShadow, r, Offset(w / 2f, cy), style = Stroke(1f))
+    }
+}
+
+/** Waagerechter Schiebeschalter mit geriffeltem Schieber; links/rechts je ein gezeichnetes Symbol. */
+@Composable
+fun SlideSwitch(right: Boolean, zone: Zone, modifier: Modifier = Modifier, leftIcon: @Composable () -> Unit, rightIcon: @Composable () -> Unit, onToggle: () -> Unit) {
+    Row(modifier.clickable(onClick = onToggle), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        leftIcon()
+        Canvas(Modifier.size(HW.G.slideSwitchWidthDp.dp, 14.dp)) {
+            val w = size.width; val h = size.height
+            drawRoundRect(HW.C.slideSwitchBody, Offset(0f, h * 0.3f), Size(w, h * 0.4f), CornerRadius(h * 0.2f))
+            val kw = w * 0.5f
+            val x = if (right) w - kw else 0f
+            drawRoundRect(Brush.verticalGradient(listOf(HW.C.knobSilverTop, HW.C.knobSilverBottom)), Offset(x, 0f), Size(kw, h), CornerRadius(2.5f))
+            drawRoundRect(HW.C.steelShadow, Offset(x, 0f), Size(kw, h), CornerRadius(2.5f), style = Stroke(1f))
+            val n = HW.G.slideSwitchGrooves
+            for (i in 0 until n) {
+                val gx = x + kw * (i + 1) / (n + 1)
+                drawLine(HW.C.slideSwitchGroove, Offset(gx, h * 0.15f), Offset(gx, h * 0.85f), 1.2f)
+            }
+        }
+        rightIcon()
+    }
+}
+
+/** Gezeichnetes Saegezahn- bzw. Rechteck-Symbol. */
+@Composable
+fun WaveIcon(square: Boolean, color: Color) {
+    Canvas(Modifier.size(14.dp, 10.dp)) {
+        val w = size.width; val h = size.height
+        val p = androidx.compose.ui.graphics.Path()
+        if (square) { p.moveTo(0f, h); p.lineTo(0f, 0f); p.lineTo(w / 2f, 0f); p.lineTo(w / 2f, h); p.lineTo(w, h); p.lineTo(w, 0f) }
+        else { p.moveTo(0f, h); p.lineTo(w / 2f, 0f); p.lineTo(w / 2f, h); p.lineTo(w, 0f) }
+        drawPath(p, color, style = Stroke(1.6f))
+    }
+}
+
+/** Zweigeteilter Wippschalter (z. B. LP / BP, Triole / Achtel). 'right' = rechte Haelfte aktiv. */
+@Composable
+fun Rocker(leftText: String, rightText: String, right: Boolean, zone: Zone, modifier: Modifier = Modifier, h: Dp = HW.S.keyHeight, onToggle: () -> Unit) {
+    Row(modifier.height(h).background(HW.C.shaft, RoundedCornerShape(3.dp)).padding(HW.G.buttonInsetPadding.dp).clickable(onClick = onToggle)) {
+        for (side in 0..1) {
+            val active = (side == 1) == right
+            val shape = if (side == 0) RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp) else RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)
+            Box(
+                Modifier.weight(1f).fillMaxHeight().background(HW.keyBrush(zone, active), shape).border(HW.G.bevelWidthDp.dp, if (active) HW.C.bevelShadow else HW.C.bevelLight, shape),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(if (side == 0) leftText else rightText, color = zone.keyText, fontSize = (HW.S.key * HW.G.fontScale).sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+/** Waagerechter Fader (Shuffle). */
+@Composable
+fun HFader(label: String, value: Float, def: Float, zone: Zone, modifier: Modifier = Modifier, onChange: (Float) -> Unit) {
+    val state = remember { mutableFloatStateOf(value) }
+    LaunchedEffect(value) { state.floatValue = value }
+    var v by state
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(
+            Modifier.size(64.dp, 18.dp)
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { o -> v = (o.x / size.width).coerceIn(0f, 1f); onChange(v) },
+                        onDrag = { c, _ -> v = (c.position.x / size.width).coerceIn(0f, 1f); onChange(v) }
+                    )
+                }
+                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { v = def; onChange(v) }) }
+        ) {
+            val capW = 12.dp.toPx()
+            val travel = size.width - capW
+            drawRoundRect(HW.C.faderSlot, Offset(0f, size.height / 2f - 2f), Size(size.width, 4f), CornerRadius(2f))
+            val x = travel * v
+            drawRect(HW.C.faderCap, Offset(x, 1f), Size(capW, size.height - 2f))
+            drawLine(HW.C.faderCapLine, Offset(x + capW / 2f, 1f), Offset(x + capW / 2f, size.height - 1f), 1.5f)
+        }
+        if (label.isNotEmpty()) Label(label, zone.label)
+    }
+}
+
+/** Geriffelter Drehwahlschalter mit ringfoermig angeordneten Kuerzeln (Position 0 oben, im Uhrzeigersinn). */
+@Composable
+fun RotarySelector(labels: List<String>, sel: Int, zone: Zone, onSelect: (Int) -> Unit) {
+    val n = labels.size
+    val body = HW.G.drum1SelectorDp.dp
+    val ring = body / 2 + 15.dp
+    val total = ring * 2 + 10.dp
+    val cb by rememberUpdatedState(onSelect)
+    fun idxAt(o: Offset, size: androidx.compose.ui.unit.IntSize): Int {
+        val a = Math.toDegrees(atan2((o.x - size.width / 2f).toDouble(), -(o.y - size.height / 2f).toDouble()))
+        return (Math.round(((a + 360.0) % 360.0) / (360.0 / n)).toInt()) % n
+    }
+    Box(Modifier.size(total).pointerInput(n) {
+        detectTapGestures { o -> cb(idxAt(o, size)) }
+    }.pointerInput(n) {
+        detectDragGestures(onDragStart = { o -> cb(idxAt(o, size)) }, onDrag = { c, _ -> cb(idxAt(c.position, size)) })
+    }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(body + 6.dp)) {
+            val c = Offset(size.width / 2f, size.height / 2f)
+            val r = size.minDimension / 2f - 1f
+            drawCircle(HW.C.knobShadow.copy(alpha = 0.3f), r, Offset(c.x + 2f, c.y + 3f))
+            drawCircle(Brush.radialGradient(listOf(HW.C.knobSilverTop, HW.C.knobSilverBottom), Offset(c.x - r * 0.3f, c.y - r * 0.3f), r * 1.5f), r, c)
+            for (i in 0 until 36) {
+                val a = Math.toRadians(i * 10.0)
+                drawLine(HW.C.slideSwitchGroove.copy(alpha = 0.7f), Offset(c.x + r * 0.86f * cos(a).toFloat(), c.y + r * 0.86f * sin(a).toFloat()), Offset(c.x + r * cos(a).toFloat(), c.y + r * sin(a).toFloat()), 1.4f)
+            }
+            drawCircle(HW.C.steelShadow, r, c, style = Stroke(1f))
+            val a = Math.toRadians(-90.0 + 360.0 * sel / n)
+            drawLine(HW.C.knobDarkBottom, Offset(c.x + r * 0.15f * cos(a).toFloat(), c.y + r * 0.15f * sin(a).toFloat()), Offset(c.x + r * 0.8f * cos(a).toFloat(), c.y + r * 0.8f * sin(a).toFloat()), r * 0.2f, StrokeCap.Round)
+        }
+        for (i in 0 until n) {
+            val a = Math.toRadians(-90.0 + 360.0 * i / n)
+            val ox = (ring.value * cos(a)).toFloat(); val oy = (ring.value * sin(a)).toFloat()
+            Text(labels[i], color = if (i == sel) HW.C.ledAmber else zone.label, fontSize = (7 * HW.G.fontScale).sp, fontWeight = if (i == sel) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1, softWrap = false, modifier = Modifier.offset(ox.dp, oy.dp))
+        }
+    }
+}

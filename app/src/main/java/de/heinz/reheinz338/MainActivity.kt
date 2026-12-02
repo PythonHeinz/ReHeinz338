@@ -190,12 +190,15 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
             SevenSeg("%03d".format(st.bpm.toInt()), 20.dp)
         }
         Knob("", (st.bpm - 60f) / 120f, 0.53f, knob, z) { st.bpm = 60f + it * 120f; Native.setBpm(st.bpm) }
-        Knob(HW.T.shuffle, st.shuffle, 0f, knob, z) { st.shuffle = it; Native.setShuffle(it) }
+        HFader(HW.T.shuffle, st.shuffle, 0f, z) { st.shuffle = it; Native.setShuffle(it) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Label(HW.T.bar, z.label)
             SevenSeg("%03d".format(st.bar + 1), 20.dp)
         }
-        Btn(if (st.songMode) "SONG" else "PTRN", st.songMode, z, Modifier.width(54.dp), HW.C.ledAmber, h) { st.songMode = !st.songMode; Native.setSongMode(st.songMode) }
+        Row(Modifier.width(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToggleSwitch(st.songMode, z) { st.songMode = !st.songMode; Native.setSongMode(st.songMode) }
+            Label(if (st.songMode) HW.T.song else HW.T.ptrn, z.label)
+        }
         Btn(HW.T.songMenu, st.songOpen, z, Modifier.width(62.dp), HW.C.ledAmber, h) { st.songOpen = !st.songOpen }
     }
     Column(Modifier.fillMaxWidth().zoneBg(z).padding(horizontal = 4.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -221,7 +224,10 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
                 Btn(HW.T.set, st.showSet, z, Modifier.width(40.dp), HW.C.ledAmber, 26.dp) { st.showSet = true }
                 Btn(HW.T.setBar, false, z, Modifier.width(46.dp), h = 26.dp) { Native.songFromSelection(st.bar); st.bump() }
                 Stepper(HW.T.songLen, "%02d".format(st.songLen), z, { st.songLen = (st.songLen - 1).coerceAtLeast(1); Native.setSongLen(st.songLen) }, { st.songLen = (st.songLen + 1).coerceAtMost(64); Native.setSongLen(st.songLen) })
-                Btn(HW.T.loop, st.loopOn, z, Modifier.width(48.dp), HW.C.ledAmber, 26.dp) { st.loopOn = !st.loopOn; applyLoop() }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ToggleSwitch(st.loopOn, z) { st.loopOn = !st.loopOn; applyLoop() }
+                    Label(HW.T.loop, z.label)
+                }
                 Stepper(HW.T.start, "%02d".format(st.loopStart + 1), z, { st.loopStart = (st.loopStart - 1).coerceAtLeast(0); applyLoop() }, { st.loopStart = (st.loopStart + 1).coerceAtMost(63); applyLoop() })
                 Stepper(HW.T.length, "%02d".format(st.loopLen), z, { st.loopLen = (st.loopLen - 1).coerceAtLeast(1); applyLoop() }, { st.loopLen = (st.loopLen + 1).coerceAtMost(64); applyLoop() })
             }
