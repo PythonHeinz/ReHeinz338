@@ -42,13 +42,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.sin
 
 /** Gebuerstete Gehaeuseflaeche einer Zone mit dunkler Stahlkante. */
 fun Modifier.zoneBg(z: Zone): Modifier =
-    this.background(HW.brushedBrush(z)).border(1.dp, HW.C.steelFrame)
+    this.background(HW.brushedBrush(z)).border(HW.G.bevelWidthDp.dp, HW.C.steelFrame)
 
 /** Holzwange mit Maserung. */
 @Composable
@@ -68,7 +69,7 @@ fun WoodCheek(width: Dp) {
 
 @Composable
 fun Label(text: String, color: Color, size: Int = HW.S.label, modifier: Modifier = Modifier) {
-    Text(text, color = color, fontSize = size.sp, textAlign = TextAlign.Center, maxLines = 1, modifier = modifier)
+    Text(text, color = color, fontSize = (size * HW.G.fontScale).sp, textAlign = TextAlign.Center, maxLines = 1, modifier = modifier)
 }
 
 /** Titelbalken (PATTERN, MIX, PCF ...) mit optionaler Status-LED rechts. */
@@ -78,7 +79,7 @@ fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boo
         modifier.fillMaxWidth().height(HW.S.titleBar).background(color).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text, color = HW.C.titleText, fontSize = HW.S.title.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(text, color = HW.C.titleText, fontSize = (HW.S.title * HW.G.fontScale).sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
         if (led != null) Led(led, HW.C.ledGreen, 6.dp)
     }
 }
@@ -88,7 +89,7 @@ fun Led(on: Boolean, color: Color, size: Dp = 7.dp) {
     Box(Modifier.size(size).background(if (on) color else HW.C.ledOffDark, CircleShape).border(1.dp, HW.C.steelShadow, CircleShape))
 }
 
-private fun knobColors(s: KnobStyle): Pair<Color, Color> = when (s) {
+internal fun knobColors(s: KnobStyle): Pair<Color, Color> = when (s) {
     KnobStyle.SILVER -> HW.C.knobSilverTop to HW.C.knobSilverBottom
     KnobStyle.DARK -> HW.C.knobDarkTop to HW.C.knobDarkBottom
     KnobStyle.RED -> HW.C.knobRedTop to HW.C.knobRedBottom
@@ -183,13 +184,13 @@ fun SevenSeg(text: String, height: Dp) {
 fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, onColor: Color = HW.C.keyActive, h: Dp = HW.S.keyHeight, onClick: () -> Unit) {
     val shape = RoundedCornerShape(3.dp)
     Box(
-        modifier.height(h)
+        (if (h.isSpecified) modifier.height(h) else modifier)
             .background(if (on) Brush.verticalGradient(listOf(onColor, onColor)) else HW.keyBrush(zone), shape)
-            .border(1.dp, HW.C.keyBorder, shape)
+            .border(HW.G.bevelWidthDp.dp, HW.C.keyBorder, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = if (on) HW.C.titleText else zone.keyText, fontSize = HW.S.key.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+    ) { Text(text, color = if (on) HW.C.titleText else zone.keyText, fontSize = (HW.S.key * HW.G.fontScale).sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 /** Gummi-Schritttaster. 'offColor'/'onColor' kommen aus dem Theme der aufrufenden Zone. */
@@ -322,5 +323,20 @@ fun Piano(baseNote: Int, whites: Int, active: Int, modifier: Modifier, onKey: (I
         for (i in 0 until whites) drawRect(if (whiteNote(i) == active) HW.C.pianoActive else HW.C.pianoWhite, Offset(i * w + 1f, 0f), Size(w - 2f, h))
         for (i in 0 until whites) if (hasBlackAfter(i, whites))
             drawRect(if (whiteNote(i) + 1 == active) HW.C.pianoActive else HW.C.pianoBlack, Offset((i + 1) * w - w * 0.3f, 0f), Size(w * 0.6f, h * 0.62f))
+    }
+}
+
+/** Reiner Anzeige-Regler (ohne Bedienung) fuer die Wand. */
+@Composable
+fun MiniKnob(value: Float, size: Dp, zone: Zone, style: KnobStyle = zone.knob) {
+    Canvas(Modifier.size(size)) {
+        val c = Offset(this.size.width / 2f, this.size.height / 2f)
+        val r = this.size.minDimension / 2f
+        val (top, bot) = knobColors(style)
+        drawCircle(Brush.verticalGradient(listOf(top, bot), c.y - r, c.y + r), r, c)
+        drawCircle(HW.C.steelShadow, r, c, style = Stroke(1f))
+        val a = Math.toRadians(135.0 + 270.0 * value.coerceIn(0f, 1f))
+        drawLine(HW.C.knobPointer, Offset(c.x + r * 0.15f * cos(a).toFloat(), c.y + r * 0.15f * sin(a).toFloat()),
+            Offset(c.x + r * 0.9f * cos(a).toFloat(), c.y + r * 0.9f * sin(a).toFloat()), r * 0.18f, StrokeCap.Round)
     }
 }

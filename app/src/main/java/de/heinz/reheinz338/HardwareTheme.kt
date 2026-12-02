@@ -100,6 +100,9 @@ object HW {
         // PCF-Balken
         val pcfBar = Color(0xFFFFB020)
         val pcfBarBg = Color(0xFF2B2F35)
+        // Dialoge / Zoom-Panel
+        val scrim = Color(0xAA000000)
+        val dialogText = Color(0xFFE8E4DA)
     }
 
     // ---------------------------------------------------------------- Zonen
@@ -155,6 +158,10 @@ object HW {
         const val setBar = "SET"
         const val songLen = "SONG"
         const val update = "UPD"
+        const val songMenu = "SONG/LOOP"
+        const val wall = "WAND"
+        const val focus = "FOKUS"
+        const val close = "×"
         // Bass
         val bassKnobs = listOf("TUNE", "CUTOFF", "RESO", "ENV MOD", "DECAY", "ACCENT")
         const val waveform = "WAVEFORM"
@@ -190,6 +197,7 @@ object HW {
         const val bp = "BP"
         const val lp = "LP"
         const val on = "ON"
+        const val triplet = "TRIPLET"
         const val mode = "MODE"
         const val fback = "F.BACK"
         const val dpan = "PAN"
@@ -203,6 +211,23 @@ object HW {
         const val grLabel = "GR dB"
     }
 
+    // ---------------------------------------------------------------- Geometrie-Stellschrauben
+    object G {
+        const val wandScaleFactor = 1.0f    // Mass aller Wand-Elemente (WAND-Ansicht)
+        const val zoomPanelScale = 1.0f     // Mass der Regler in den Zoom-Panels
+        const val knobDiameterDp = 30f      // Regler im FOKUS Querformat
+        const val stepPadHeightDp = 34f     // Schritt-Taster FOKUS Querformat
+        const val fontScale = 1.0f          // Faktor auf alle Schriftgroessen
+        const val bevelWidthDp = 1f         // Kantenbreite von Tastern und Gehaeuse
+        const val zoomKnobDp = 44f          // Regler im Zoom-Panel (Bass, FX)
+        const val zoomDrumKnobDp = 34f      // Regler im Drum-Zoom-Panel
+        const val wallPatternDp = 128f      // Breite der Pattern-Spalte in der Wand
+        const val wallMixDp = 100f          // Breite des MIX-Streifens in der Wand
+        const val wallFxDp = 150f           // Breite des FX-Blocks in der Wand
+        const val wallKnobDp = 20f          // Mini-Regler in der Wand
+        const val railWidthDp = 84f         // Rack-Leiste im FOKUS Querformat
+    }
+
     // ---------------------------------------------------------------- Schriftgroessen (sp) und Masse
     object S {
         const val label = 8          // Reglerbeschriftung
@@ -211,13 +236,13 @@ object HW {
         const val key = 9            // Tastertext
         const val keySmall = 8
         const val note = 8           // Notenname auf Schritt-Taster
-        val knobLandscape: Dp = 28.dp
+        val knobLandscape: Dp = G.knobDiameterDp.dp
         val knobPortrait: Dp = 46.dp
         val ledSeg: Dp = 22.dp
         val ledSegBig: Dp = 28.dp
         val keyHeight: Dp = 22.dp
         val keyHeightPortrait: Dp = 36.dp
-        val padLandscape: Dp = 26.dp
+        val padLandscape: Dp = G.stepPadHeightDp.dp
         val padPortrait: Dp = 44.dp
         val titleBar: Dp = 14.dp
         val patternWidth: Dp = 104.dp
