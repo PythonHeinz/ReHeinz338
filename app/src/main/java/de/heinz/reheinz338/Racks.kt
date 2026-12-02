@@ -314,9 +314,8 @@ private fun FxPanel(title: String, color: Color, powerId: Int?, rev: Int = 0, co
     val z = HW.Fx
     var on by remember(rev) { mutableStateOf(powerId == null || Native.getFx(powerId) > 0.5f) }
     Column(Modifier.fillMaxWidth().zoneBg(z), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        TitleBar(title, color, led = if (powerId == null) null else on)
+        TitleBar(title, color, leading = if (powerId == null) null else ({ PowerKey(on) { on = !on; Native.setFx(powerId, if (on) 1f else 0f) } }))
         Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (powerId != null) Btn(HW.T.on, on, z, Modifier.width(44.dp), HW.C.ledGreen, 20.dp) { on = !on; Native.setFx(powerId, if (on) 1f else 0f) }
             content()
         }
     }

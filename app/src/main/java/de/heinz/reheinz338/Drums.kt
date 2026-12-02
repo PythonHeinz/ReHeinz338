@@ -45,6 +45,7 @@ private val D1_COLS = listOf(
 )
 
 private const val LBL = 6.2f
+private const val LBL2 = 5.6f   // DRUM 2: engere Zellen, Beschriftungen duerfen nicht zusammenlaufen
 
 @Composable
 private fun Slot(h: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) {
@@ -109,8 +110,8 @@ private val ORANGE_TITLE get() = HW.C.d2BlockTitle
 private fun D2Knob(k: KRef?, kd: androidx.compose.ui.unit.Dp, z: Zone, modifier: Modifier) {
     Box(modifier.height(36.dp), contentAlignment = Alignment.Center) {
         if (k != null) when (k.param) {
-            ACC -> Knob(k.label, Native.getAccentLevel(), 1f, kd, z, labelSize = LBL) { Native.setAccentLevel(it) }
-            else -> Knob(k.label, Native.getDrumParam(1, k.voice, k.param), if (k.param == P_LEVEL) 0.8f else 0.5f, kd, z, labelSize = LBL) { Native.setDrumParam(1, k.voice, k.param, it) }
+            ACC -> Knob(k.label, Native.getAccentLevel(), 1f, kd, z, labelSize = LBL2) { Native.setAccentLevel(it) }
+            else -> Knob(k.label, Native.getDrumParam(1, k.voice, k.param), if (k.param == P_LEVEL) 0.8f else 0.5f, kd, z, labelSize = LBL2) { Native.setDrumParam(1, k.voice, k.param, it) }
         }
     }
 }
@@ -194,6 +195,29 @@ fun Drum2Field(sel: Int, onSel: (Int) -> Unit, z: Zone, scroll: Boolean, modifie
 }
 
 @Composable
+/** Quadratische 3D-Tastenkappe im vertieften Bett, schmaler LED-Schlitz im oberen Drittel (DRUM 2). */
+@Composable
+private fun KeyCap(on: Boolean, playhead: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val bed = RoundedCornerShape(3.dp)
+    val cap = RoundedCornerShape(2.dp)
+    val base = when {
+        on && playhead -> HW.C.bassPadPlay
+        on -> HW.C.d2PadOn
+        playhead -> lerp(HW.C.d2Pad, Color.White, HW.C.padPlayLift)
+        else -> HW.C.d2Pad
+    }
+    Box(modifier.background(HW.C.d2KeyBed, bed).border(1.dp, HW.C.steelShadow, bed).padding(2.dp).clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxSize()
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(lerp(base, HW.C.d2KeyEdge, 0.55f), base, lerp(base, HW.C.d2KeyShade, 0.6f))), cap)
+            .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(HW.C.d2KeyEdge, HW.C.d2KeyShade)), cap)) {
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 4.dp).fillMaxWidth(0.45f).height(4.dp)
+                .background(if (on) HW.C.d2PadLed else if (playhead) HW.C.ledAmber else HW.C.ledOffDark, RoundedCornerShape(1.dp))
+                .border(0.5.dp, HW.C.steelShadow, RoundedCornerShape(1.dp)))
+        }
+    }
+}
+
+@Composable
 fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
     st.track()
     val rack = 2 + machine
@@ -202,19 +226,22 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
     val voice = if (machine == 0) D1_COLS[sel.coerceIn(0, 11)].voice else D2_VOICES[sel.coerceIn(0, 11)]
     val cursor = st.rackStep[rack]
     RackFrame(st, rack, portrait, z, HW.T.rackNames[rack], if (machine == 0) HW.C.steelFrame else HW.C.drum2Head) {
-        // Potifeld direkt ueber den Step-Tastern; scrollt nur, wenn die Hoehe nicht reicht
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (machine == 0) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { Drum1Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth()) }
-                    val labels = HW.T.drum1Cols.drop(1) + HW.T.drum1Cols[0]
-                    RotarySelector(labels, if (sel == 0) 11 else sel - 1, z) { i -> sel = if (i == 11) 0 else i + 1; val v = D1_COLS[sel].voice; if (v >= 0) Native.previewDrum(0, v) }
+        // Aussen: Chassis. Innen: Potifeld (scrollt, schrumpft zuerst) und darunter feste, nie beschnittene Step-Leiste.
+        Column(Modifier.weight(1f).fillMaxWidth().background(HW.C.chassisBg)) {
+            Column(Modifier.weight(1f, fill = false).fillMaxWidth().zoneBg(z).verticalScroll(rememberScrollState()).padding(bottom = 4.dp)) {
+                if (machine == 0) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { Drum1Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth()) }
+                        val labels = HW.T.drum1Cols.drop(1) + HW.T.drum1Cols[0]
+                        RotarySelector(labels, if (sel == 0) 11 else sel - 1, z) { i -> sel = if (i == 11) 0 else i + 1; val v = D1_COLS[sel].voice; if (v >= 0) Native.previewDrum(0, v) }
+                    }
+                } else {
+                    Drum2Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth())
                 }
-            } else {
-                Drum2Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth())
             }
             Column(Modifier.fillMaxWidth().well().padding(2.dp)) {
-                Row(Modifier.fillMaxWidth().height(if (machine == 0) HW.S.pad1Height else if (portrait) HW.S.pad2Portrait else HW.S.pad2Landscape), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                val rowMod = if (machine == 0) Modifier.fillMaxWidth().height(HW.S.pad1Height) else Modifier.fillMaxWidth()
+                Row(rowMod, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (s in 0 until 16) {
                         val on = if (voice < 0) Native.getDrumAccent(machine, s) else Native.getDrumStep(machine, voice, s)
                         val toggle = {
@@ -225,16 +252,14 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
                             val g = HW.C.d1Group[s / 4]
                             Pad(on, cursor == s, false, "", g.copy(alpha = 0.75f), g, Modifier.weight(1f).fillMaxHeight(), HW.C.d1PadLed) { toggle() }
                         } else {
-                            Pad(on, cursor == s, false, "", HW.C.d2Pad, HW.C.d2PadOn, Modifier.weight(1f).fillMaxHeight(), HW.C.d2PadLed, ledBar = true, ledBarFrac = 0.4f) { toggle() }
+                            KeyCap(on, cursor == s, Modifier.weight(1f).aspectRatio(HW.S.d2KeyAspect)) { toggle() }
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 2.dp).background(HW.C.numberStrip), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    for (s in 1..16) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Text("$s", color = HW.C.dialogText, fontSize = (7 * HW.G.fontScale).sp, maxLines = 1, softWrap = false) }
+                Row(Modifier.fillMaxWidth().padding(top = 2.dp).height(HW.S.numberStripHeight).background(HW.C.numberStrip), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    for (s in 1..16) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Text("$s", color = HW.C.dialogText, fontSize = (7.5f * HW.G.fontScale).sp, maxLines = 1, softWrap = false) }
                 }
             }
         }
-        // Resthoehe: dunkles Chassis statt auseinandergezogener Frontplatte
-        Box(Modifier.weight(1f).fillMaxWidth().background(HW.C.chassisBg))
     }
 }

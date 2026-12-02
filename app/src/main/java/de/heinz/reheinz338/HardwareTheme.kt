@@ -72,6 +72,9 @@ object HW {
         val d2Pad = Color(0xFFBFC3C8)
         val d2PadLed = Color(0xFFD83228)
         val d2PadOn = Color(0xFFFFB347)
+        val d2KeyBed = Color(0xFF26282C)        // vertieftes Tastenbett DRUM 2
+        val d2KeyEdge = Color(0xFFEFF1F3)       // helle Oberkante der Tastenkappe
+        val d2KeyShade = Color(0xFF8E9399)      // Schattenfase unten
         val padLed = Color(0xFFFFF4D0)
         val padPlayLift = 0.45f
         // Bass-Schritttaster
@@ -144,9 +147,9 @@ object HW {
         Color(0xFF4A4D53), Color(0xFF34373C), Color(0xFFE6E2D6))
     val Drum2 = Zone(Color(0xFFCFCAC0), Color(0xFFBDB8AE), Color(0xFF2A2724), Color(0xFF4A4640), KnobStyle.BLACK,
         Color(0xFFE2DED4), Color(0xFFB0AB9F), Color(0xFF2A2724))
-    val Mix = Zone(Color(0xFF4A5864), Color(0xFF3F4C57), Color(0xFFE8EDF0), Color(0xFFC8D0D6), KnobStyle.SILVER,
+    val Mix = Zone(Color(0xFF4A5864), Color(0xFF3F4C57), Color(0xFFE8EDF0), Color(0xFFC8D0D6), KnobStyle.DARK,
         C.keyLight, C.keyDark, Color(0xFF1B1D20))
-    val Fx = Zone(Color(0xFF4A5864), Color(0xFF3F4C57), Color(0xFFE8EDF0), Color(0xFFC8D0D6), KnobStyle.SILVER,
+    val Fx = Zone(Color(0xFF4A5864), Color(0xFF3F4C57), Color(0xFFE8EDF0), Color(0xFFC8D0D6), KnobStyle.DARK,
         C.keyLight, C.keyDark, Color(0xFF1B1D20))
 
     // ---------------------------------------------------------------- Verlaeufe
@@ -303,6 +306,8 @@ object HW {
         val padPortrait: Dp = 52.dp
         val pad2Landscape: Dp = 48.dp
         val pad2Portrait: Dp = 54.dp
+        const val d2KeyAspect = 0.9f            // Breite/Hoehe der DRUM-2-Tasten (nahe quadratisch)
+        val numberStripHeight: Dp = 18.dp       // Ziffernleiste 1-16
         val pad1Height: Dp = 50.dp
         val titleBar: Dp = 14.dp
         val patternWidth: Dp = 104.dp

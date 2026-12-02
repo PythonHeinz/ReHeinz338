@@ -129,11 +129,12 @@ fun Label(text: String, color: Color, size: Float = HW.G.silkscreenTextSize, mod
 
 /** Titelbalken (PATTERN, MIX, PCF ...) mit optionaler Status-LED rechts. */
 @Composable
-fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boolean? = null, inset: Dp = HW.G.titleInsetDp.dp, trailing: (@Composable RowScope.() -> Unit)? = null) {
+fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boolean? = null, inset: Dp = HW.G.titleInsetDp.dp, trailing: (@Composable RowScope.() -> Unit)? = null, leading: (@Composable RowScope.() -> Unit)? = null) {
     Row(
         modifier.fillMaxWidth().height(HW.S.titleBar).background(color).padding(start = inset, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (leading != null) { leading(); Spacer(Modifier.width(6.dp)) }
         Text(text, color = HW.C.titleText, fontSize = (HW.S.title * HW.G.fontScale).sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
         if (trailing != null) trailing()
         if (led != null) StatusWindow(led)
