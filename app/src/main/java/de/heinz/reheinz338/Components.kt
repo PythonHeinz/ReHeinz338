@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,50 +46,64 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Eigene Farbwelt: dunkles Metall, Holzwangen, rote 7-Segment-Anzeigen, Bernstein-LEDs. */
-object Pal {
-    val Bg = Color(0xFF15110E)
-    val PanelTop = Color(0xFF3A352F)
-    val PanelBottom = Color(0xFF27231F)
-    val Edge = Color(0xFF574F46)
-    val Amber = Color(0xFFFFB020)
-    val Red = Color(0xFFFF3B2A)
-    val RedDim = Color(0xFF3A0F0A)
-    val Txt = Color(0xFFE8DCCB)
-    val TxtDim = Color(0xFF8D8272)
-    val Pad = Color(0xFF3A3029)
-    val Green = Color(0xFF58D26B)
-    val WoodLight = Color(0xFF8A5A33)
-    val WoodDark = Color(0xFF55331B)
-}
+/** Gebuerstete Gehaeuseflaeche einer Zone mit dunkler Stahlkante. */
+fun Modifier.zoneBg(z: Zone): Modifier =
+    this.background(HW.brushedBrush(z)).border(1.dp, HW.C.steelFrame)
 
-fun Modifier.metalPanel(): Modifier =
-    this.background(Brush.verticalGradient(listOf(Pal.PanelTop, Pal.PanelBottom)), RoundedCornerShape(4.dp))
-        .border(1.dp, Pal.Edge, RoundedCornerShape(4.dp))
-
+/** Holzwange mit Maserung. */
 @Composable
 fun WoodCheek(width: Dp) {
-    Box(
-        Modifier.width(width).fillMaxHeight()
-            .background(Brush.horizontalGradient(listOf(Pal.WoodDark, Pal.WoodLight, Pal.WoodDark)))
-            .border(1.dp, Color(0xFF2A190D))
-    )
+    Canvas(Modifier.width(width).fillMaxHeight()) {
+        drawRect(HW.woodBrush)
+        var y = 3f
+        var k = 0
+        while (y < size.height) {
+            drawLine(if (k % 3 == 0) HW.C.woodGrainDark else HW.C.woodGrainLight, Offset(size.width * 0.15f, y), Offset(size.width * 0.85f, y + (k % 5) - 2f), 1f)
+            y += 6f + (k % 4) * 3f
+            k++
+        }
+        drawRect(HW.C.woodShadow, style = Stroke(2f))
+    }
 }
 
 @Composable
-fun Label(text: String, color: Color = Pal.TxtDim, size: Int = 9, modifier: Modifier = Modifier) {
+fun Label(text: String, color: Color, size: Int = HW.S.label, modifier: Modifier = Modifier) {
     Text(text, color = color, fontSize = size.sp, textAlign = TextAlign.Center, maxLines = 1, modifier = modifier)
 }
 
-/** Drehregler: senkrecht ziehen, Doppeltipp = Grundwert. Wert 0..1. */
+/** Titelbalken (PATTERN, MIX, PCF ...) mit optionaler Status-LED rechts. */
 @Composable
-fun Knob(label: String, value: Float, def: Float, size: Dp, onChange: (Float) -> Unit) {
+fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boolean? = null) {
+    Row(
+        modifier.fillMaxWidth().height(HW.S.titleBar).background(color).padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text, color = HW.C.titleText, fontSize = HW.S.title.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+        if (led != null) Led(led, HW.C.ledGreen, 6.dp)
+    }
+}
+
+@Composable
+fun Led(on: Boolean, color: Color, size: Dp = 7.dp) {
+    Box(Modifier.size(size).background(if (on) color else HW.C.ledOffDark, CircleShape).border(1.dp, HW.C.steelShadow, CircleShape))
+}
+
+private fun knobColors(s: KnobStyle): Pair<Color, Color> = when (s) {
+    KnobStyle.SILVER -> HW.C.knobSilverTop to HW.C.knobSilverBottom
+    KnobStyle.DARK -> HW.C.knobDarkTop to HW.C.knobDarkBottom
+    KnobStyle.RED -> HW.C.knobRedTop to HW.C.knobRedBottom
+    KnobStyle.BLACK -> HW.C.knobBlackTop to HW.C.knobBlackBottom
+}
+
+/** Drehregler: senkrecht ziehen, Doppeltipp = Grundwert. Wert 0..1. Skalenstriche und weisser Zeiger. */
+@Composable
+fun Knob(label: String, value: Float, def: Float, size: Dp, zone: Zone, style: KnobStyle = zone.knob, onChange: (Float) -> Unit) {
     val state = remember { mutableFloatStateOf(value) }
     LaunchedEffect(value) { state.floatValue = value }
     var v by state
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 2.dp)) {
         Canvas(
-            Modifier.size(size)
+            Modifier.size(size + 6.dp)
                 .pointerInput(Unit) {
                     detectVerticalDragGestures { _, dy ->
                         v = (v - dy / 260f).coerceIn(0f, 1f)
@@ -94,22 +111,29 @@ fun Knob(label: String, value: Float, def: Float, size: Dp, onChange: (Float) ->
                     }
                 }
                 .pointerInput(Unit) {
-                    detectTapGestures(onDoubleTap = {
-                        v = def
-                        onChange(v)
-                    })
+                    detectTapGestures(onDoubleTap = { v = def; onChange(v) })
                 }
         ) {
-            val r = this.size.minDimension / 2f
             val c = Offset(this.size.width / 2f, this.size.height / 2f)
-            drawCircle(Color(0xFF16120F), r)
-            drawCircle(Brush.radialGradient(listOf(Color(0xFF5A5149), Color(0xFF2B2622)), c, r), r * 0.8f, c)
-            drawArc(Pal.RedDim, 135f, 270f, false, Offset(c.x - r * 0.92f, c.y - r * 0.92f), Size(r * 1.84f, r * 1.84f), style = Stroke(r * 0.12f, cap = StrokeCap.Round))
-            drawArc(Pal.Amber, 135f, 270f * v, false, Offset(c.x - r * 0.92f, c.y - r * 0.92f), Size(r * 1.84f, r * 1.84f), style = Stroke(r * 0.12f, cap = StrokeCap.Round))
-            val a = Math.toRadians((135.0 + 270.0 * v))
-            drawLine(Pal.Txt, Offset(c.x + (r * 0.25f) * cos(a).toFloat(), c.y + (r * 0.25f) * sin(a).toFloat()), Offset(c.x + (r * 0.72f) * cos(a).toFloat(), c.y + (r * 0.72f) * sin(a).toFloat()), r * 0.14f, StrokeCap.Round)
+            val outer = this.size.minDimension / 2f
+            val r = outer * 0.78f
+            // Skalenstriche
+            for (i in 0..10) {
+                val a = Math.toRadians(135.0 + 270.0 * i / 10.0)
+                val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
+                drawLine(zone.tick, Offset(c.x + outer * 0.84f * ca, c.y + outer * 0.84f * sa), Offset(c.x + outer * ca, c.y + outer * sa), 1.2f)
+            }
+            val (top, bot) = knobColors(style)
+            drawCircle(HW.C.knobShadow, r + 1.5f, Offset(c.x, c.y + 1.5f))
+            drawCircle(Brush.verticalGradient(listOf(top, bot), c.y - r, c.y + r), r, c)
+            drawCircle(HW.C.steelShadow, r, c, style = Stroke(1f))
+            val a = Math.toRadians(135.0 + 270.0 * v)
+            val p0 = Offset(c.x + r * 0.2f * cos(a).toFloat(), c.y + r * 0.2f * sin(a).toFloat())
+            val p1 = Offset(c.x + r * 0.9f * cos(a).toFloat(), c.y + r * 0.9f * sin(a).toFloat())
+            drawLine(HW.C.knobPointerUnder, p0, p1, r * 0.22f, StrokeCap.Round)
+            drawLine(HW.C.knobPointer, p0, p1, r * 0.13f, StrokeCap.Round)
         }
-        Label(label)
+        if (label.isNotEmpty()) Label(label, zone.label)
     }
 }
 
@@ -119,25 +143,30 @@ private val SEG = mapOf(
     'A' to "abcefg", 'B' to "cdefg", 'C' to "adef", 'D' to "bcdeg", 'E' to "adefg", 'F' to "aefg", 'P' to "abefg", 'S' to "acdfg"
 )
 
-/** Rote 7-Segment-Anzeige. */
+/** Rote 7-Segment-Anzeige in vertiefter dunkler Mulde, mit Leuchthof. */
 @Composable
 fun SevenSeg(text: String, height: Dp) {
     val cell = height * 0.6f
-    Canvas(Modifier.width(cell * text.length).height(height)) {
-        val cw = this.size.width / text.length
-        val h = this.size.height
+    Canvas(
+        Modifier.width(cell * text.length + 6.dp).height(height + 6.dp)
+            .background(HW.C.ledWell, RoundedCornerShape(2.dp)).border(1.dp, HW.C.steelShadow, RoundedCornerShape(2.dp))
+    ) {
+        val pad = 3.dp.toPx()
+        val cw = (this.size.width - 2 * pad) / text.length
+        val h = this.size.height - 2 * pad
         val sw = h * 0.1f
         for ((i, ch) in text.withIndex()) {
             val on = SEG[ch.uppercaseChar()] ?: ""
-            val x0 = i * cw
+            val x0 = pad + i * cw
             fun seg(k: Char, a: Offset, b: Offset) {
-                drawLine(if (on.contains(k)) Pal.Red else Pal.RedDim, Offset(x0 + a.x, a.y), Offset(x0 + b.x, b.y), sw, StrokeCap.Round)
+                val lit = on.contains(k)
+                val pa = Offset(x0 + a.x, pad + a.y)
+                val pb = Offset(x0 + b.x, pad + b.y)
+                if (lit) drawLine(HW.C.ledGlow, pa, pb, sw * 2.2f, StrokeCap.Round)
+                drawLine(if (lit) HW.C.ledOn else HW.C.ledOff, pa, pb, sw, StrokeCap.Round)
             }
-            val l = cw * 0.18f
-            val rr = cw * 0.82f
-            val t = h * 0.08f
-            val m = h * 0.5f
-            val bt = h * 0.92f
+            val l = cw * 0.18f; val rr = cw * 0.82f
+            val t = h * 0.08f; val m = h * 0.5f; val bt = h * 0.92f
             seg('a', Offset(l + sw, t), Offset(rr - sw, t))
             seg('b', Offset(rr, t + sw), Offset(rr, m - sw * 0.6f))
             seg('c', Offset(rr, m + sw * 0.6f), Offset(rr, bt - sw))
@@ -149,69 +178,114 @@ fun SevenSeg(text: String, height: Dp) {
     }
 }
 
-/** Kleiner Schalter/Taster mit LED-Farbe. */
+/** Metalltaster; leuchtet im 'on'-Zustand in der uebergebenen LED-Farbe. */
 @Composable
-fun Btn(text: String, on: Boolean, modifier: Modifier = Modifier, onColor: Color = Pal.Amber, onClick: () -> Unit) {
+fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, onColor: Color = HW.C.keyActive, h: Dp = HW.S.keyHeight, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(3.dp)
     Box(
-        modifier.background(if (on) onColor else Pal.Pad, RoundedCornerShape(3.dp))
-            .border(1.dp, Pal.Edge, RoundedCornerShape(3.dp))
+        modifier.height(h)
+            .background(if (on) Brush.verticalGradient(listOf(onColor, onColor)) else HW.keyBrush(zone), shape)
+            .border(1.dp, HW.C.keyBorder, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 5.dp, vertical = 3.dp),
+            .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center
-    ) { Text(text, color = if (on) Pal.Bg else Pal.Txt, fontSize = 10.sp, maxLines = 1) }
+    ) { Text(text, color = if (on) HW.C.titleText else zone.keyText, fontSize = HW.S.key.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
-/** Ein Schritt-Taster mit Abspiel-LED. */
+/** Gummi-Schritttaster. 'offColor'/'onColor' kommen aus dem Theme der aufrufenden Zone. */
 @Composable
-fun StepPad(on: Boolean, playhead: Boolean, selected: Boolean, label: String, modifier: Modifier, onClick: () -> Unit) {
+fun Pad(on: Boolean, playhead: Boolean, selected: Boolean, label: String, offColor: Color, onColor: Color, modifier: Modifier, led: Boolean = false, onClick: () -> Unit) {
     val color = when {
-        on && playhead -> Pal.Red
-        on -> Pal.Amber
-        playhead -> Color(0xFF6A4B3A)
-        else -> Pal.Pad
+        on && playhead -> HW.C.bassPadPlay
+        on -> onColor
+        else -> offColor
     }
+    val shape = RoundedCornerShape(3.dp)
     Box(
-        modifier.background(color, RoundedCornerShape(3.dp))
-            .border(if (selected) 2.dp else 1.dp, if (selected) Pal.Txt else Pal.Edge, RoundedCornerShape(3.dp))
+        modifier.background(color, shape)
+            .border(if (selected) 2.dp else 1.dp, if (selected) HW.C.selection else HW.C.keyBorder, shape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { if (label.isNotEmpty()) Text(label, color = Pal.Bg, fontSize = 8.sp, maxLines = 1) }
+    ) {
+        if (label.isNotEmpty()) Text(label, color = HW.C.selection, fontSize = HW.S.note.sp, maxLines = 1)
+        if (led) Box(Modifier.align(Alignment.TopCenter).padding(top = 2.dp)) { Led(on || playhead, if (playhead) HW.C.ledAmber else HW.C.d2PadLed, 5.dp) }
+    }
 }
 
-/** Senkrechter Balken-Regler fuer die 16 PCF-Stufen. */
+/** Senkrechter Balken fuer die 16 PCF-Stufen. */
 @Composable
 fun BarSlider(value: Float, modifier: Modifier, onChange: (Float) -> Unit) {
     var v by remember { mutableFloatStateOf(value) }
     Box(
-        modifier.background(Pal.Pad, RoundedCornerShape(2.dp))
+        modifier.background(HW.C.pcfBarBg, RoundedCornerShape(2.dp))
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { o -> v = (1f - o.y / size.height).coerceIn(0f, 1f); onChange(v) },
                     onDrag = { c, _ -> v = (1f - c.position.y / size.height).coerceIn(0f, 1f); onChange(v) }
                 )
             }
-            .pointerInput(Unit) {
-                detectTapGestures { o -> v = (1f - o.y / size.height).coerceIn(0f, 1f); onChange(v) }
-            }
+            .pointerInput(Unit) { detectTapGestures { o -> v = (1f - o.y / size.height).coerceIn(0f, 1f); onChange(v) } }
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            drawRect(Pal.Amber, Offset(0f, this.size.height * (1f - v)), Size(this.size.width, this.size.height * v))
+            drawRect(HW.C.pcfBar, Offset(0f, this.size.height * (1f - v)), Size(this.size.width, this.size.height * v))
         }
     }
 }
 
-/** Stereo-Spitzenanzeige (zwei senkrechte Balken). */
+/** Senkrechter Fader mit Kappe (Lautstaerke, PCF-Regler, Shuffle). */
+@Composable
+fun Fader(label: String, value: Float, def: Float, zone: Zone, modifier: Modifier, onChange: (Float) -> Unit) {
+    val state = remember { mutableFloatStateOf(value) }
+    LaunchedEffect(value) { state.floatValue = value }
+    var v by state
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(
+            Modifier.weight(1f).width(22.dp)
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { o -> v = (1f - o.y / size.height).coerceIn(0f, 1f); onChange(v) },
+                        onDrag = { c, _ -> v = (1f - c.position.y / size.height).coerceIn(0f, 1f); onChange(v) }
+                    )
+                }
+                .pointerInput(Unit) { detectTapGestures(onDoubleTap = { v = def; onChange(v) }) }
+        ) {
+            val cx = this.size.width / 2f
+            val capH = 12.dp.toPx()
+            val travel = this.size.height - capH
+            drawRect(HW.C.faderSlot, Offset(cx - 2f, capH / 2f), Size(4f, travel))
+            val y = travel * (1f - v)
+            drawRect(HW.C.faderCap, Offset(1f, y), Size(this.size.width - 2f, capH))
+            drawLine(HW.C.faderCapLine, Offset(1f, y + capH / 2f), Offset(this.size.width - 1f, y + capH / 2f), 1.5f)
+        }
+        if (label.isNotEmpty()) Label(label, zone.label)
+    }
+}
+
+/** Stereo-Spitzenanzeige: zwei senkrechte Balken. */
 @Composable
 fun Meter(l: Float, r: Float, modifier: Modifier) {
-    Canvas(modifier.background(Color(0xFF100D0B), RoundedCornerShape(2.dp))) {
+    Canvas(modifier.background(HW.C.meterBg, RoundedCornerShape(2.dp))) {
         val w = this.size.width / 2f
         fun bar(i: Int, v: Float) {
             val h = this.size.height * v.coerceIn(0f, 1f)
-            val col = if (v > 0.92f) Pal.Red else if (v > 0.7f) Pal.Amber else Pal.Green
+            val col = if (v > 0.92f) HW.C.meterRed else if (v > 0.7f) HW.C.meterYellow else HW.C.meterGreen
             drawRect(col, Offset(i * w + 2f, this.size.height - h), Size(w - 4f, h))
         }
-        bar(0, l)
-        bar(1, r)
+        bar(0, l); bar(1, r)
+    }
+}
+
+/** Gain-Reduction-LED-Kette (waagerecht, 10 LEDs, 2 dB je LED). */
+@Composable
+fun GrChain(gr: Float, modifier: Modifier) {
+    Canvas(modifier.background(HW.C.meterBg, RoundedCornerShape(2.dp))) {
+        val n = 10
+        val w = this.size.width / n
+        for (i in 0 until n) {
+            val on = gr >= (i + 1) * 2f - 1f
+            val col = if (i >= 7) HW.C.ledRed else if (i >= 4) HW.C.ledAmber else HW.C.ledGreen
+            drawRect(if (on) col else HW.C.ledOffDark, Offset(i * w + 2f, 3f), Size(w - 4f, this.size.height - 6f))
+        }
     }
 }
 
@@ -221,20 +295,18 @@ fun HRow(spacing: Dp = 4.dp, content: @Composable RowScope.() -> Unit) {
 }
 
 private val WHITE_SEMI = intArrayOf(0, 2, 4, 5, 7, 9, 11)
-
 private fun hasBlackAfter(i: Int, whites: Int) = i < whites - 1 && (i % 7) in setOf(0, 1, 3, 4, 5)
 
-/** Klaviertastatur: 'whites' weisse Tasten ab 'baseNote' (C). 'active' = MIDI-Note, die hervorgehoben wird (oder -1). */
+/** Klaviertastatur: 'whites' weisse Tasten ab 'baseNote' (C). 'active' = hervorgehobene MIDI-Note oder -1. */
 @Composable
 fun Piano(baseNote: Int, whites: Int, active: Int, modifier: Modifier, onKey: (Int) -> Unit) {
     val cb by rememberUpdatedState(onKey)
     fun whiteNote(i: Int) = baseNote + (i / 7) * 12 + WHITE_SEMI[i % 7]
     Canvas(
-        modifier.pointerInput(baseNote, whites) {
+        modifier.background(HW.C.pianoWell).pointerInput(baseNote, whites) {
             detectTapGestures { o ->
                 val w = size.width / whites.toFloat()
                 var hit = -1
-                // schwarze Tasten zuerst
                 if (o.y < size.height * 0.62f) {
                     for (i in 0 until whites) {
                         if (hasBlackAfter(i, whites) && kotlin.math.abs(o.x - (i + 1) * w) < w * 0.3f) { hit = whiteNote(i) + 1; break }
@@ -247,13 +319,8 @@ fun Piano(baseNote: Int, whites: Int, active: Int, modifier: Modifier, onKey: (I
     ) {
         val w = this.size.width / whites
         val h = this.size.height
-        for (i in 0 until whites) {
-            drawRect(if (whiteNote(i) == active) Pal.Amber else Pal.Txt, Offset(i * w + 1f, 0f), Size(w - 2f, h))
-        }
-        for (i in 0 until whites) {
-            if (hasBlackAfter(i, whites)) {
-                drawRect(if (whiteNote(i) + 1 == active) Pal.Amber else Color(0xFF14100D), Offset((i + 1) * w - w * 0.3f, 0f), Size(w * 0.6f, h * 0.62f))
-            }
-        }
+        for (i in 0 until whites) drawRect(if (whiteNote(i) == active) HW.C.pianoActive else HW.C.pianoWhite, Offset(i * w + 1f, 0f), Size(w - 2f, h))
+        for (i in 0 until whites) if (hasBlackAfter(i, whites))
+            drawRect(if (whiteNote(i) + 1 == active) HW.C.pianoActive else HW.C.pianoBlack, Offset((i + 1) * w - w * 0.3f, 0f), Size(w * 0.6f, h * 0.62f))
     }
 }

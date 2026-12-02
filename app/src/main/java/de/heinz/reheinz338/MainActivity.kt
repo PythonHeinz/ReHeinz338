@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -65,7 +67,13 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ReHeinzApp() {
-    val st = remember { Studio().apply { bpm = 124f } }
+    val st = remember {
+        Studio().apply {
+            bpm = 124f
+            songLen = Native.songLen(); loopStart = Native.loopStart(); loopLen = Native.loopLen()
+            loopOn = Native.loopOn(); songMode = Native.songMode()
+        }
+    }
     var showUpdate by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -73,85 +81,126 @@ private fun ReHeinzApp() {
     LaunchedEffect(Unit) {
         while (true) {
             st.step = Native.currentStep()
+            for (r in 0 until 4) st.rackStep[r] = Native.currentRackStep(r)
             st.meterL = Native.meter(0)
             st.meterR = Native.meter(1)
+            st.gr = Native.gainReduction()
+            st.bar = Native.songBar()
             delay(30)
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Pal.Bg).safeDrawingPadding()) {
+    Box(Modifier.fillMaxSize().background(HW.C.appBackground).safeDrawingPadding()) {
         if (landscape) LandscapeStudio(st, { showUpdate = true }, { showExport = true }) else PortraitStudio(st, { showUpdate = true }, { showExport = true })
     }
     if (showUpdate) UpdateDialog { showUpdate = false }
     if (showExport) ExportDialog(st) { showExport = false }
 }
 
+/** Querformat: Transport oben, vier Racks untereinander (scrollbar), FX-Turm rechts (scrollbar). */
 @Composable
 private fun LandscapeStudio(st: Studio, onUpdate: () -> Unit, onExport: () -> Unit) {
     Row(Modifier.fillMaxSize()) {
-        WoodCheek(16.dp)
-        Column(Modifier.weight(1f).padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Transport(st, true, onUpdate, onExport)
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    BassRack(st, 0, true)
-                    BassRack(st, 1, true)
-                    DrumRack(st, 0, true)
-                    DrumRack(st, 1, true)
+        WoodCheek(HW.S.woodWidth)
+        Column(Modifier.weight(1f).padding(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Transport(st, false, onUpdate, onExport)
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    BassRack(st, 0, false)
+                    BassRack(st, 1, false)
+                    DrumRack(st, 0, false)
+                    DrumRack(st, 1, false)
                 }
-                Column(Modifier.width(270.dp).verticalScroll(rememberScrollState())) { FxTower(st, true) }
+                Column(Modifier.width(HW.S.fxWidth).verticalScroll(rememberScrollState())) { FxTower(st, false) }
             }
         }
-        WoodCheek(16.dp)
+        WoodCheek(HW.S.woodWidth)
     }
 }
 
+/** Hochformat: feste Transportleiste, darunter Reiter und je ein Rack (wischen oder antippen). */
 @Composable
 private fun PortraitStudio(st: Studio, onUpdate: () -> Unit, onExport: () -> Unit) {
     val pager = rememberPagerState(pageCount = { 5 })
     val scope = rememberCoroutineScope()
-    val tabs = listOf("303 A", "303 B", "808", "909", "FX")
-    Column(Modifier.fillMaxSize().padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Transport(st, false, onUpdate, onExport)
+    Column(Modifier.fillMaxSize().padding(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Transport(st, true, onUpdate, onExport)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            for (i in 0 until 5) Btn(tabs[i], pager.currentPage == i, Modifier.weight(1f)) { scope.launch { pager.animateScrollToPage(i) } }
+            for (i in 0 until 5) Btn(HW.T.tabs[i], pager.currentPage == i, HW.Transport, Modifier.weight(1f), HW.C.keyActive, 34.dp) { scope.launch { pager.animateScrollToPage(i) } }
         }
         HorizontalPager(pager, Modifier.weight(1f)) { page ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 when (page) {
-                    0 -> BassRack(st, 0, false)
-                    1 -> BassRack(st, 1, false)
-                    2 -> DrumRack(st, 0, false)
-                    3 -> DrumRack(st, 1, false)
-                    else -> FxTower(st, false)
+                    0 -> BassRack(st, 0, true)
+                    1 -> BassRack(st, 1, true)
+                    2 -> DrumRack(st, 0, true)
+                    3 -> DrumRack(st, 1, true)
+                    else -> FxTower(st, true)
                 }
             }
         }
     }
 }
 
-/** Transportleiste: Play/Stop, Tempo-Anzeige, Tempo und Shuffle. Im Hochformat immer sichtbar. */
 @Composable
-private fun Transport(st: Studio, compact: Boolean, onUpdate: () -> Unit, onExport: () -> Unit) {
-    val knob = if (compact) 30.dp else 40.dp
-    Row(
-        Modifier.fillMaxWidth().metalPanel().padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Btn(if (st.playing) "STOP" else "PLAY", st.playing, Modifier, Pal.Red) {
-            st.playing = !st.playing
-            Native.setPlaying(st.playing)
+private fun Stepper(label: String, text: String, z: Zone, onMinus: () -> Unit, onPlus: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Label(label, z.label)
+        HRow(2.dp) {
+            Btn("-", false, z, Modifier.width(24.dp), h = 24.dp) { onMinus() }
+            SevenSeg(text, 20.dp)
+            Btn("+", false, z, Modifier.width(24.dp), h = 24.dp) { onPlus() }
         }
-        SevenSeg("%03d".format(st.bpm.toInt()), if (compact) 26.dp else 32.dp)
-        Label("BPM", Pal.TxtDim, 9)
-        Btn("-1", false) { st.bpm = (st.bpm - 1f).coerceIn(60f, 180f); Native.setBpm(st.bpm) }
-        Btn("+1", false) { st.bpm = (st.bpm + 1f).coerceIn(60f, 180f); Native.setBpm(st.bpm) }
-        Knob("TEMPO", (st.bpm - 60f) / 120f, 0.53f, knob) { st.bpm = 60f + it * 120f; Native.setBpm(st.bpm) }
-        Knob("SHUFFLE", st.shuffle, 0f, knob) { st.shuffle = it; Native.setShuffle(it) }
-        Box(Modifier.weight(1f))
-        Btn("WAV", false) { onExport() }
-        Btn("UPD", false) { onUpdate() }
+    }
+}
+
+/** Transportleiste: PLAY/STOP/REW/FF/REC, Tempo, Takt, Loop, Pattern/Song, Shuffle, Update. */
+@Composable
+private fun Transport(st: Studio, portrait: Boolean, onUpdate: () -> Unit, onExport: () -> Unit) {
+    val z = HW.Transport
+    val knob = if (portrait) 30.dp else HW.S.knobLandscape
+    val h = if (portrait) 34.dp else 28.dp
+    fun applyLoop() { Native.setLoop(st.loopOn, st.loopStart, st.loopLen) }
+    val buttons: @Composable RowScope.() -> Unit = {
+        Btn(HW.T.rew, false, z, Modifier.width(40.dp), h = h) { Native.setBar(0); st.bar = 0 }
+        Btn(HW.T.play, st.playing, z, Modifier.width(50.dp), HW.C.playGreen, h) { st.playing = true; Native.setPlaying(true) }
+        Btn(HW.T.stop, false, z, Modifier.width(46.dp), h = h) { st.playing = false; Native.setPlaying(false) }
+        Btn(HW.T.ff, false, z, Modifier.width(36.dp), h = h) { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
+        Btn(HW.T.rec, false, z, Modifier.width(42.dp), HW.C.recRed, h) { onExport() }
+    }
+    val tempo: @Composable RowScope.() -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Label(HW.T.tempo, z.label)
+            SevenSeg("%03d".format(st.bpm.toInt()), 20.dp)
+        }
+        Knob("", (st.bpm - 60f) / 120f, 0.53f, knob, z) { st.bpm = 60f + it * 120f; Native.setBpm(st.bpm) }
+        Knob(HW.T.shuffle, st.shuffle, 0f, knob, z) { st.shuffle = it; Native.setShuffle(it) }
+    }
+    val song: @Composable RowScope.() -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Label(HW.T.bar, z.label)
+            SevenSeg("%03d".format(st.bar + 1), 20.dp)
+        }
+        Btn(if (st.songMode) "SONG" else "PTRN", st.songMode, z, Modifier.width(44.dp), HW.C.ledAmber, h) { st.songMode = !st.songMode; Native.setSongMode(st.songMode) }
+        Btn(HW.T.setBar, false, z, Modifier.width(36.dp), h = h) { Native.songFromSelection(st.bar); st.bump() }
+        Stepper(HW.T.songLen, "%02d".format(st.songLen), z, { st.songLen = (st.songLen - 1).coerceAtLeast(1); Native.setSongLen(st.songLen) }, { st.songLen = (st.songLen + 1).coerceAtMost(64); Native.setSongLen(st.songLen) })
+        Btn(HW.T.loop, st.loopOn, z, Modifier.width(44.dp), HW.C.ledAmber, h) { st.loopOn = !st.loopOn; applyLoop() }
+        Stepper(HW.T.start, "%02d".format(st.loopStart + 1), z, { st.loopStart = (st.loopStart - 1).coerceAtLeast(0); applyLoop() }, { st.loopStart = (st.loopStart + 1).coerceAtMost(63); applyLoop() })
+        Stepper(HW.T.length, "%02d".format(st.loopLen), z, { st.loopLen = (st.loopLen - 1).coerceAtLeast(1); applyLoop() }, { st.loopLen = (st.loopLen + 1).coerceAtMost(64); applyLoop() })
+        Btn(HW.T.update, false, z, Modifier.width(40.dp), h = h) { onUpdate() }
+    }
+    if (portrait) {
+        Column(Modifier.fillMaxWidth().zoneBg(z).padding(horizontal = 4.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { buttons() }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                tempo(); song()
+            }
+        }
+    } else {
+        Row(
+            Modifier.fillMaxWidth().zoneBg(z).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically
+        ) { buttons(); tempo(); song() }
     }
 }
 
@@ -206,7 +255,7 @@ private fun ExportDialog(st: Studio, onClose: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Takte:", fontSize = 13.sp)
-                    for (n in listOf(1, 2, 4)) Btn("$n", bars == n) { if (!busy) bars = n }
+                    for (n in listOf(1, 2, 4)) Btn("$n", bars == n, HW.Transport, Modifier.width(36.dp)) { if (!busy) bars = n }
                 }
                 Text(status, fontSize = 13.sp)
             }

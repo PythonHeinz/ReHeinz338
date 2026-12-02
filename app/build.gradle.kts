@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.3.0-etappe2"
+        versionName = "0.4.0-etappe2-ui"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
             cmake {
