@@ -74,20 +74,28 @@ fun PatternBlock(st: Studio, rack: Int, modifier: Modifier) {
     }
 }
 
-/** MIX-Kanal rechts: Lautstaerke, Mute, Solo, PCF-Send. */
+/** MIX-Kanal rechts: Lautstaerke, Pan, Delay-Send, Mute, Solo, Routing zu DIST / PCF / COMP. */
 @Composable
 fun MixChannel(st: Studio, ch: Int, knob: Dp, modifier: Modifier) {
     st.track()
     var mute by remember { mutableStateOf(Native.getMute(ch)) }
     var solo by remember { mutableStateOf(Native.getSolo(ch)) }
     var send by remember { mutableStateOf(Native.getPcfSend(ch)) }
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Knob("MIX", Native.getGain(ch), 0.8f, knob) { Native.setGain(ch, it) }
+    var dist by remember { mutableStateOf(Native.getDistSend(ch)) }
+    var comp by remember { mutableStateOf(Native.getCompSend(ch)) }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        HRow(2.dp) {
+            Knob("MIX", Native.getGain(ch), 0.8f, knob) { Native.setGain(ch, it) }
+            Knob("PAN", Native.getPan(ch), 0.5f, knob) { Native.setPan(ch, it) }
+            Knob("DELAY", Native.getDelaySend(ch), 0f, knob) { Native.setDelaySend(ch, it) }
+        }
         HRow(2.dp) {
             Btn("M", mute, Modifier, Pal.Red) { mute = !mute; Native.setMute(ch, mute) }
             Btn("S", solo, Modifier, Pal.Green) { solo = !solo; Native.setSolo(ch, solo) }
+            Btn("DIST", dist) { dist = !dist; Native.setDistSend(ch, dist) }
+            Btn("PCF", send) { send = !send; Native.setPcfSend(ch, send) }
+            Btn("COMP", comp) { comp = !comp; Native.setCompSend(ch, comp) }
         }
-        Btn("PCF", send, Modifier) { send = !send; Native.setPcfSend(ch, send) }
     }
 }
 
@@ -98,13 +106,13 @@ fun RackFrame(st: Studio, rack: Int, compact: Boolean, content: @Composable () -
         Row(Modifier.fillMaxWidth().metalPanel().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PatternBlock(st, rack, Modifier.width(128.dp))
             Box(Modifier.weight(1f)) { content() }
-            MixChannel(st, rack, 34.dp, Modifier.width(60.dp))
+            MixChannel(st, rack, 28.dp, Modifier.width(150.dp))
         }
     } else {
         Column(Modifier.fillMaxWidth().metalPanel().padding(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PatternBlock(st, rack, Modifier.weight(1f))
-                MixChannel(st, rack, 52.dp, Modifier.width(78.dp))
+                MixChannel(st, rack, 40.dp, Modifier.width(170.dp))
             }
             content()
         }
@@ -261,7 +269,7 @@ fun FxTower(st: Studio, compact: Boolean) {
             FxOn("DIST", Fx.DIST_ON)
             Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 Knob("DRIVE", Native.getFx(Fx.DIST_DRIVE), 0.55f, knob) { Native.setFx(Fx.DIST_DRIVE, it) }
-                Knob("TONE", Native.getFx(Fx.DIST_TONE), 0.7f, knob) { Native.setFx(Fx.DIST_TONE, it) }
+                Knob("SHAPE", Native.getFx(Fx.DIST_SHAPE), 0.3f, knob) { Native.setFx(Fx.DIST_SHAPE, it) }
                 Knob("MIX", Native.getFx(Fx.DIST_MIX), 0.7f, knob) { Native.setFx(Fx.DIST_MIX, it) }
             }
         }

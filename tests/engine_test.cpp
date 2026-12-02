@@ -156,6 +156,7 @@ int main(int argc, char** argv) {
             rh::Engine e(sr);
             e.fx().set(rh::FX_PCF_ON, 0); e.fx().set(rh::FX_DIST_ON, 0); e.fx().set(rh::FX_DLY_ON, 0); e.fx().set(rh::FX_COMP_ON, 0);
             e.fx().set(fxOn, 1);
+            for (int c = 0; c < 4; ++c) { e.setDistSend(c, true); e.setCompSend(c, true); e.setDelaySend(c, 1.f); }
             e.fx().set(rh::FX_DIST_DRIVE, 1.f); e.fx().set(rh::FX_PCF_RESO, 1.f); e.fx().set(rh::FX_DLY_FB, 1.f);
             e.setPlaying(true);
             std::vector<float> buf(size_t(sr) * 6 * 2);
@@ -168,16 +169,15 @@ int main(int argc, char** argv) {
         }
         rh::EffectsRack fx;
         fx.init(sr);
-        fx.set(rh::FX_COMP_ON, 0);
-        fx.set(rh::FX_DLY_ON, 1); fx.set(rh::FX_DLY_MIX, 1.f); fx.set(rh::FX_DLY_FB, 0.f);
-        fx.set(rh::FX_DLY_TIME, 0.2f);  // Index 1 = 1 Schritt
-        fx.set(rh::FX_MASTER, 0.5f);
+        fx.set(rh::FX_DLY_ON, 1); fx.set(rh::FX_DLY_MIX, 0.5f); fx.set(rh::FX_DLY_FB, 0.f);
+        fx.set(rh::FX_DLY_TIME, 0.f);  // 1 Schritt
         fx.setTempo(120);
         int echoAt = -1;
         for (int i = 0; i < 20000; ++i) {
-            float l = i == 0 ? 0.5f : 0.f, r = l;
-            fx.process(l, r);
-            if (i > 100 && std::fabs(l) > 0.05f && echoAt < 0) echoAt = i;
+            float ol, orr;
+            const float in = i == 0 ? 0.5f : 0.f;
+            fx.delay(in, in, ol, orr);
+            if (i > 100 && std::fabs(ol) > 0.05f && echoAt < 0) echoAt = i;
         }
         std::printf("   Echo bei Sample %d (erwartet 6000)\n", echoAt);
         CHECK(echoAt >= 5990 && echoAt <= 6010, "Delay: Echo nach einem Schritt (tempo-synchron)");
@@ -243,6 +243,102 @@ int main(int argc, char** argv) {
             float p; double r; bool f; stats(rec, p, r, f);
             CHECK(f && r > 0.01, "Aufnahme: endlich und nicht stumm");
         }
+    }
+    {
+        // 11) Kanalzug: Pan, Sends
+        auto render = [&](auto setup, double& rmsL, double& rmsR) {
+            rh::Engine e(sr);
+            e.fx().set(rh::FX_COMP_ON, 0);
+            setup(e);
+            e.setPlaying(true);
+            std::vector<float> b(size_t(sr) * 2 * 2);
+            for (size_t i = 0; i < b.size(); i += 512) e.render(&b[i], 256);
+            rmsL = rmsR = 0;
+            for (size_t i = 0; i < b.size(); i += 2) { rmsL += double(b[i]) * b[i]; rmsR += double(b[i + 1]) * b[i + 1]; }
+            rmsL = std::sqrt(rmsL / (b.size() / 2)); rmsR = std::sqrt(rmsR / (b.size() / 2));
+        };
+        double l0, r0, l1, r1, l2, r2;
+        render([](rh::Engine& e) { e.setSolo(rh::CH_909, true); e.setPan(rh::CH_909, 0.f); }, l0, r0);
+        render([](rh::Engine& e) { e.setSolo(rh::CH_909, true); e.setPan(rh::CH_909, 1.f); }, l1, r1);
+        render([](rh::Engine& e) { e.setSolo(rh::CH_909, true); e.setPan(rh::CH_909, 0.5f); }, l2, r2);
+        std::printf("   Pan links L=%.3f R=%.3f | rechts L=%.3f R=%.3f | Mitte L=%.3f R=%.3f\n", l0, r0, l1, r1, l2, r2);
+        CHECK(l0 > 0.05 && r0 < 0.01 && r1 > 0.05 && l1 < 0.01 && std::fabs(l2 - r2) < 0.002, "Pan: links, rechts, Mitte");
+
+        double bl, br, dl, dr, sl, sr2;
+        render([](rh::Engine&) {}, bl, br);
+        render([](rh::Engine& e) { e.fx().set(rh::FX_DIST_ON, 1); e.fx().set(rh::FX_DIST_DRIVE, 1.f); }, dl, dr);  // keine Dist-Sends
+        render([](rh::Engine& e) { e.fx().set(rh::FX_DIST_ON, 1); e.fx().set(rh::FX_DIST_DRIVE, 1.f); for (int c = 0; c < 4; ++c) e.setDistSend(c, true); }, sl, sr2);
+        CHECK(std::fabs(dl - bl) < 1e-9 && std::fabs(sl - bl) > 0.005, "Distortion wirkt nur auf Kanaele mit Dist-Send");
+        render([](rh::Engine& e) { e.fx().set(rh::FX_DLY_ON, 1); }, dl, dr);  // Delay an, Sends 0
+        render([](rh::Engine& e) { e.fx().set(rh::FX_DLY_ON, 1); e.fx().set(rh::FX_DLY_MIX, 1.f); for (int c = 0; c < 4; ++c) e.setDelaySend(c, 1.f); }, sl, sr2);
+        CHECK(std::fabs(dl - bl) < 1e-9 && std::fabs(sl - bl) > 0.005, "Delay wirkt nur mit Delay-Send");
+    }
+    {
+        // 12) Kompressor: Pegelabsenkung messbar, ohne Kompressor ca. 0
+        rh::Engine e(sr);
+        e.fx().set(rh::FX_COMP_ON, 1); e.fx().set(rh::FX_COMP_THR, 0.05f); e.fx().set(rh::FX_COMP_RATIO, 1.f);
+        e.setPlaying(true);
+        std::vector<float> b(512);
+        for (int n = 0; n < sr * 2 / 256; ++n) e.render(b.data(), 256);
+        const float gr = e.fx().gainReduction();
+        std::printf("   Gain Reduction = %.2f dB\n", gr);
+        CHECK(gr > 3.f && gr < 40.f, "Kompressor meldet Pegelabsenkung");
+        e.fx().set(rh::FX_COMP_ON, 0);
+        for (int n = 0; n < sr * 2 / 256; ++n) e.render(b.data(), 256);
+        CHECK(e.fx().gainReduction() < 0.5f, "Ohne Kompressor keine Pegelabsenkung");
+    }
+    {
+        // 13) Pattern-Laenge pro Rack (Polymetrik)
+        rh::Engine e(sr);
+        std::vector<std::array<int, 4>> log;
+        e.localLog = &log;
+        e.setStepLen(rh::RACK_808, 12);
+        e.setStepLen(rh::RACK_BASS_B, 5);
+        e.setPlaying(true);
+        std::vector<float> b(512);
+        for (int n = 0; n < sr * 8 / 256; ++n) e.render(b.data(), 256);
+        bool ok = log.size() > 40;
+        for (size_t t = 0; ok && t < 40; ++t) ok = log[t][0] == int(t % 16) && log[t][1] == int(t % 5) && log[t][2] == int(t % 12) && log[t][3] == int(t % 16);
+        CHECK(ok, "Pattern-Laenge: Racks laufen mit eigener Schrittzahl");
+    }
+    {
+        // 14) Song-Modus: Pattern je Takt, Loop, Ende
+        for (int mode = 0; mode < 2; ++mode) {
+            rh::Engine e(sr);
+            e.setBpm(180);  // 1 Takt = 1,33 s
+            e.setSongMode(true);
+            e.setSongLen(3);
+            e.setSongPattern(0, rh::RACK_909, 0);
+            e.setSongPattern(1, rh::RACK_909, 3);
+            e.setSongPattern(2, rh::RACK_909, 5);
+            if (mode == 1) e.setLoop(true, 1, 2);
+            e.setPlaying(true);
+            std::vector<float> b(512);
+            std::vector<int> bars;
+            int lastBar = -1;
+            for (int n = 0; n < sr * 12 / 256; ++n) {
+                e.render(b.data(), 256);
+                if (e.songBar() != lastBar && e.playing()) { lastBar = e.songBar(); bars.push_back(e.playingPattern(rh::RACK_909) * 100 + lastBar); }
+            }
+            if (mode == 0) {
+                // 0 -> Pattern 0, 1 -> 3, 2 -> 5, dann Ende
+                CHECK(bars.size() == 3 && bars[0] == 0 && bars[1] == 301 && bars[2] == 502 && !e.playing(), "Song: drei Takte mit je eigenem Pattern, dann Stopp");
+            } else {
+                bool ok = bars.size() >= 6 && bars[0] == 0 && bars[1] == 301 && bars[2] == 502 && bars[3] == 301 && bars[4] == 502 && e.playing();
+                CHECK(ok, "Song mit Loop (Takt 2-3): wiederholt, laeuft weiter");
+            }
+        }
+        // Takt-Sprung waehrend der Wiedergabe
+        rh::Engine e(sr);
+        e.setBpm(180);
+        e.setSongMode(true);
+        e.setSongLen(8);
+        e.setPlaying(true);
+        std::vector<float> b(512);
+        for (int n = 0; n < 100; ++n) e.render(b.data(), 256);
+        e.setBar(5);
+        for (int n = 0; n < sr * 2 / 256; ++n) e.render(b.data(), 256);
+        CHECK(e.songBar() == 5, "Takt-Sprung wirkt am naechsten Taktanfang");
     }
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;

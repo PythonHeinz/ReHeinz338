@@ -1,6 +1,8 @@
-// ReHeinz338 - Engine: sample-genauer Taktgeber (16 Schritte, Shuffle), 2x Bass, 2x Drums, Effekte, Mixer
+// ReHeinz338 - Engine: sample-genauer Taktgeber (Schritte, Shuffle, Pattern- und Song-Modus),
+// 2x Bass, 2x Drums, Kanalzuege (Pan, Sends), Effekte, Aufnahme.
 // Header-only, keine Android-Abhaengigkeit. Wird vom Oboe-Callback (jni) und von den Host-Tests benutzt.
 #pragma once
+#include <array>
 #include <atomic>
 #include <cstdint>
 #include <vector>
@@ -15,6 +17,7 @@ namespace rh {
 
 constexpr int kSteps = 16;
 constexpr int kPatterns = 32;  // 8 Pattern x 4 Baenke (A-D): Index = Bank*8 + Nr
+constexpr int kSongBars = 64;
 enum Rack { RACK_BASS_A = 0, RACK_BASS_B, RACK_808, RACK_909, RACK_COUNT };
 enum Channel { CH_BASS_A = 0, CH_BASS_B, CH_808, CH_909, CH_COUNT };
 
@@ -43,15 +46,24 @@ public:
         fx_.init(sr_);
         bpm_.store(124.f);
         shuffle_.store(0.f);
-        for (int i = 0; i < CH_COUNT; ++i) gain_[i].store(0.8f);
         for (auto& a : bassSteps_)
             for (auto& p : a)
                 for (auto& s : p) s.store(packStep(false, false, false, 36));
-        for (int r = 0; r < RACK_COUNT; ++r) { selPat_[r].store(0); playPat_[r].store(0); mute_[r].store(false); solo_[r].store(false); pcfSend_[r].store(true); }
+        for (auto& b : song_) for (auto& x : b) x.store(0);
+        static const float defPan[CH_COUNT] = {0.3f, 0.7f, 0.5f, 0.5f};
+        for (int r = 0; r < RACK_COUNT; ++r) {
+            selPat_[r].store(0); playPat_[r].store(0);
+            stepLen_[r].store(16); curRack_[r].store(-1);
+            mute_[r].store(false); solo_[r].store(false);
+            pcfSend_[r].store(true); distSend_[r].store(false); compSend_[r].store(false);
+            delaySend_[r].store(0.f);
+            gain_[r].store(0.8f);
+            setPan(r, defPan[r]);
+        }
         loadDemo();
     }
 
-    // ---- UI-Thread ----
+    // ---- UI-Thread: Transport ----
     void setPlaying(bool on) {
         if (on) startReq_.store(true);
         else stopReq_.store(true);
@@ -59,9 +71,32 @@ public:
     bool playing() const { return playing_.load(); }
     void setBpm(float b) { bpm_.store(std::min(180.f, std::max(60.f, b))); }
     void setShuffle(float v01) { shuffle_.store(std::min(1.f, std::max(0.f, v01)) * 0.34f); }
+
+    // ---- Kanalzug ----
     void setGain(int ch, float v) { if (ch >= 0 && ch < CH_COUNT) gain_[ch].store(std::min(1.f, std::max(0.f, v))); }
-    float gain(int ch) const { return gain_[ch].load(); }
-    // Bearbeitet wird immer das gewaehlte Pattern (selPat) des jeweiligen Racks
+    float gain(int ch) const { return gain_[ch & 3].load(); }
+    void setPan(int ch, float v01) {
+        if (ch < 0 || ch >= CH_COUNT) return;
+        v01 = std::min(1.f, std::max(0.f, v01));
+        pan_[ch].store(v01);
+        panL_[ch].store(std::cos(v01 * kPi * 0.5f));
+        panR_[ch].store(std::sin(v01 * kPi * 0.5f));
+    }
+    float pan(int ch) const { return pan_[ch & 3].load(); }
+    void setDelaySend(int ch, float v) { if (ch >= 0 && ch < CH_COUNT) delaySend_[ch].store(std::min(1.f, std::max(0.f, v))); }
+    float delaySend(int ch) const { return delaySend_[ch & 3].load(); }
+    void setMute(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) mute_[ch].store(on); }
+    void setSolo(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) solo_[ch].store(on); }
+    void setPcfSend(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) pcfSend_[ch].store(on); }
+    void setDistSend(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) distSend_[ch].store(on); }
+    void setCompSend(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) compSend_[ch].store(on); }
+    bool mute(int ch) const { return mute_[ch & 3].load(); }
+    bool solo(int ch) const { return solo_[ch & 3].load(); }
+    bool pcfSend(int ch) const { return pcfSend_[ch & 3].load(); }
+    bool distSend(int ch) const { return distSend_[ch & 3].load(); }
+    bool compSend(int ch) const { return compSend_[ch & 3].load(); }
+
+    // ---- Muster (bearbeitet wird immer das gewaehlte Pattern des Racks) ----
     void setBassStep(int bass, int step, uint16_t packed) {
         if (bass < 0 || bass > 1 || step < 0 || step >= kSteps) return;
         bassSteps_[bass][selPat_[bass].load()][step].store(packed);
@@ -85,7 +120,7 @@ public:
     void setDrumParam(int machine, int voice, int id, float v) { if (machine == 0) d808_.setParam(voice, id, v); else d909_.setParam(voice, id, v); }
     float drumParam(int machine, int voice, int id) const { return machine == 0 ? d808_.param(voice, id) : d909_.param(voice, id); }
 
-    // Pattern: Auswahl wirkt beim naechsten Taktanfang (Schritt 1); steht der Takt, sofort.
+    // Pattern-Auswahl wirkt im Pattern-Modus am Anfang des Racks-Durchlaufs; steht der Takt, sofort.
     void selectPattern(int rack, int idx) {
         if (rack < 0 || rack >= RACK_COUNT || idx < 0 || idx >= kPatterns) return;
         selPat_[rack].store(idx);
@@ -103,14 +138,49 @@ public:
         if (rack < 2) { for (int i = 0; i < kSteps; ++i) bassSteps_[rack][dst][i].store(bassSteps_[rack][src][i].load()); }
         else pat_[rack - 2][dst].copyFrom(pat_[rack - 2][src]);
     }
-    void setMute(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) mute_[ch].store(on); }
-    void setSolo(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) solo_[ch].store(on); }
-    void setPcfSend(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) pcfSend_[ch].store(on); }
-    bool mute(int ch) const { return mute_[ch & 3].load(); }
-    bool solo(int ch) const { return solo_[ch & 3].load(); }
-    bool pcfSend(int ch) const { return pcfSend_[ch & 3].load(); }
+    // Pattern-Laenge pro Rack (1..16 Schritte); unterschiedliche Laengen ergeben Polymetrik
+    void setStepLen(int rack, int n) { if (rack >= 0 && rack < RACK_COUNT) stepLen_[rack].store(std::min(16, std::max(1, n))); }
+    int stepLen(int rack) const { return stepLen_[rack & 3].load(); }
+
+    // ---- Song: pro Takt ein Pattern je Rack; Loop-Bereich; Takt-Sprung ----
+    void setSongMode(bool on) { songMode_.store(on); }
+    bool songMode() const { return songMode_.load(); }
+    void setSongPattern(int bar, int rack, int pat) {
+        if (bar < 0 || bar >= kSongBars || rack < 0 || rack >= RACK_COUNT || pat < 0 || pat >= kPatterns) return;
+        song_[bar][rack].store(static_cast<uint8_t>(pat));
+    }
+    int songPattern(int bar, int rack) const { return song_[bar & (kSongBars - 1)][rack & 3].load(); }
+    // uebernimmt die aktuell gewaehlten Pattern aller Racks in diesen Takt
+    void songFromSelection(int bar) { for (int r = 0; r < RACK_COUNT; ++r) setSongPattern(bar, r, selPat_[r].load()); }
+    void setSongLen(int n) { songLen_.store(std::min(kSongBars, std::max(1, n))); }
+    int songLen() const { return songLen_.load(); }
+    void setLoop(bool on, int start, int len) {
+        loopStart_.store(std::min(kSongBars - 1, std::max(0, start)));
+        loopLen_.store(std::min(kSongBars, std::max(1, len)));
+        loopOn_.store(on);
+    }
+    bool loopOn() const { return loopOn_.load(); }
+    int loopStart() const { return loopStart_.load(); }
+    int loopLen() const { return loopLen_.load(); }
+    // Takt anspringen: laeuft der Takt, beim naechsten Taktanfang; sonst als Startposition
+    void setBar(int bar) {
+        bar = std::min(kSongBars - 1, std::max(0, bar));
+        if (playing_.load()) jumpReq_.store(bar);
+        else { startBar_.store(bar); songBar_.store(bar); }
+    }
+    int songBar() const { return songBar_.load(); }
+
+    int currentStep() const { return curStep_.load(); }                   // Taktschritt 0..15
+    int currentStep(int rack) const { return curRack_[rack & 3].load(); }  // Schritt im Rack (mit eigener Laenge)
+    Synth303& bass(int i) { return bass_[i & 1]; }
+    EffectsRack& fx() { return fx_; }
+
+    // Vorhoeren ohne Sequencer
+    void previewBass(int bass, int note) { bass_[bass & 1].noteOn(note, false, false); previewOff_[bass & 1] = static_cast<int64_t>(sr_ * 0.25f); }
+    void previewDrum(int machine, int voice) { if (machine == 0) d808_.trigger(voice, 0.9f); else d909_.trigger(voice, 0.9f); }
+
     // ---- Aufnahme (fuer den WAV-Export): beginnt am naechsten Taktanfang, endet nach 'bars' Takten ----
-    // UI-Thread: startRecord reserviert den Speicher. Zustand: 0 leer, 1 bereit, 2 nimmt auf, 3 fertig.
+    // Zustand: 0 leer, 1 bereit, 2 nimmt auf, 3 fertig.
     bool startRecord(int bars) {
         const int st = recState_.load();
         if (st == 1 || st == 2) return false;
@@ -128,13 +198,6 @@ public:
     int recState() const { return recState_.load(); }
     int recFrames() const { return recState_.load() == 3 ? static_cast<int>(recWrite_ / 2) : 0; }
     const float* recData() const { return rec_.data(); }
-    int currentStep() const { return curStep_.load(); }
-    Synth303& bass(int i) { return bass_[i & 1]; }
-    EffectsRack& fx() { return fx_; }
-
-    // Vorhoeren ohne Sequencer
-    void previewBass(int bass, int note) { bass_[bass & 1].noteOn(note, false, false); previewOff_[bass & 1] = static_cast<int64_t>(sr_ * 0.25f); }
-    void previewDrum(int machine, int voice) { if (machine == 0) d808_.trigger(voice, 0.9f); else d909_.trigger(voice, 0.9f); }
 
     // ---- Audio-Thread ----
     // out: interleaved Stereo float, 'frames' Frames
@@ -142,17 +205,18 @@ public:
         fx_.setTempo(bpm_.load(std::memory_order_relaxed));
         for (int i = 0; i < frames; ++i) {
             if (startReq_.exchange(false)) {
-                for (int r = 0; r < RACK_COUNT; ++r) playPat_[r].store(selPat_[r].load());
                 playing_.store(true);
-                step_ = 0;
+                tick_ = 0;
                 nextAt_ = static_cast<double>(pos_);
                 slidePending_[0] = slidePending_[1] = false;
+                for (int r = 0; r < RACK_COUNT; ++r) playPat_[r].store(selPat_[r].load());
             }
             if (stopReq_.exchange(false)) {
                 playing_.store(false);
                 bass_[0].noteOff();
                 bass_[1].noteOff();
                 curStep_.store(-1);
+                for (auto& c : curRack_) c.store(-1);
             }
             if (playing_.load(std::memory_order_relaxed)) {
                 while (static_cast<double>(pos_) >= nextAt_) fireStep();
@@ -165,6 +229,7 @@ public:
             for (int b = 0; b < 2; ++b)
                 if (previewOff_[b] > 0 && --previewOff_[b] == 0) bass_[b].noteOff();
 
+            fx_.tick();
             float c[CH_COUNT];
             c[CH_BASS_A] = bass_[0].process();
             c[CH_BASS_B] = bass_[1].process();
@@ -172,20 +237,27 @@ public:
             c[CH_909] = d909_.process();
             bool anySolo = false;
             for (int k = 0; k < CH_COUNT; ++k) anySolo = anySolo || solo_[k].load(std::memory_order_relaxed);
-            float dryL = 0.f, dryR = 0.f, wetL = 0.f, wetR = 0.f;
-            // leichte Verteilung: Bass A links, Bass B rechts, Drums Mitte
-            static const float pl[CH_COUNT] = {0.8f, 0.35f, 0.7f, 0.7f};
-            static const float pr[CH_COUNT] = {0.35f, 0.8f, 0.7f, 0.7f};
+            float l = 0.f, r = 0.f, dlyL = 0.f, dlyR = 0.f;
             for (int k = 0; k < CH_COUNT; ++k) {
                 const bool audible = anySolo ? solo_[k].load(std::memory_order_relaxed) : !mute_[k].load(std::memory_order_relaxed);
                 if (!audible) continue;
                 const float x = c[k] * gain_[k].load(std::memory_order_relaxed);
-                if (pcfSend_[k].load(std::memory_order_relaxed)) { wetL += x * pl[k]; wetR += x * pr[k]; }
-                else { dryL += x * pl[k]; dryR += x * pr[k]; }
+                float xl = x * panL_[k].load(std::memory_order_relaxed);
+                float xr = x * panR_[k].load(std::memory_order_relaxed);
+                if (pcfSend_[k].load(std::memory_order_relaxed)) fx_.pcf(k, xl, xr);
+                if (distSend_[k].load(std::memory_order_relaxed)) fx_.dist(k, xl, xr);
+                if (compSend_[k].load(std::memory_order_relaxed)) fx_.comp(k, xl, xr);
+                l += xl;
+                r += xr;
+                const float ds = delaySend_[k].load(std::memory_order_relaxed);
+                dlyL += xl * ds;
+                dlyR += xr * ds;
             }
-            fx_.pcf(wetL, wetR);
-            float l = dryL + wetL, r = dryR + wetR;
-            fx_.process(l, r);
+            float el, er;
+            fx_.delay(dlyL, dlyR, el, er);
+            l += el;
+            r += er;
+            fx_.master(l, r);
             out[2 * i] = l;
             out[2 * i + 1] = r;
             if (recState_.load(std::memory_order_relaxed) == 2 && recWrite_ + 2 <= rec_.size()) {
@@ -196,50 +268,85 @@ public:
         }
     }
 
-    // Test: Zeitpunkte (Sample-Position) der gefeuerten Schritte mitschreiben
+    // Test: Zeitpunkte (Sample-Position) der gefeuerten Schritte und lokale Schrittnummern mitschreiben
     std::vector<int64_t>* stepLog = nullptr;
+    std::vector<std::array<int, 4>>* localLog = nullptr;
 
 private:
-    void fireStep() {
-        const int s = step_;
-        if (s == 0) for (int r = 0; r < RACK_COUNT; ++r) playPat_[r].store(selPat_[r].load());
-        curStep_.store(s);
-        fx_.setStep(s);
-        if (s == 0) {
-            const int rs = recState_.load(std::memory_order_relaxed);
-            if (rs == 1) { recState_.store(2); recBarCount_ = 0; recWrite_ = 0; }
-            else if (rs == 2 && ++recBarCount_ >= recBars_) recState_.store(3);
+    // Wird am Anfang jedes Taktes (alle 16 Schritte) aufgerufen. true = Song zu Ende.
+    bool onBar() {
+        const int rs = recState_.load(std::memory_order_relaxed);
+        if (rs == 1) { recState_.store(2); recBarCount_ = 0; recWrite_ = 0; }
+        else if (rs == 2 && ++recBarCount_ >= recBars_) recState_.store(3);
+
+        int bar = (tick_ == 0) ? startBar_.load() : bar_ + 1;
+        const int jr = jumpReq_.exchange(-1);
+        if (jr >= 0) bar = jr;
+        bool ended = false;
+        if (songMode_.load()) {
+            if (loopOn_.load()) {
+                const int ls = loopStart_.load(), ll = loopLen_.load();
+                if (bar >= ls + ll) bar = ls;
+            } else if (bar >= songLen_.load()) {
+                ended = true;
+            }
         }
+        bar = std::min(kSongBars - 1, std::max(0, bar));
+        bar_ = bar;
+        songBar_.store(bar);
+        if (ended) stopReq_.store(true);
+        return ended;
+    }
+
+    void fireStep() {
+        const int64_t t = tick_;
+        const int s16 = static_cast<int>(t % 16);
+        curStep_.store(s16);
+        fx_.setStep(s16);
         if (stepLog) stepLog->push_back(static_cast<int64_t>(nextAt_ + 0.5));
+        const bool ended = (s16 == 0) ? onBar() : false;
+
+        int local[RACK_COUNT];
+        for (int r = 0; r < RACK_COUNT; ++r) {
+            local[r] = static_cast<int>(t % stepLen_[r].load());
+            curRack_[r].store(local[r]);
+            if (songMode_.load()) { if (s16 == 0) playPat_[r].store(song_[bar_][r].load()); }
+            else if (local[r] == 0) playPat_[r].store(selPat_[r].load());
+        }
+        if (localLog) localLog->push_back({local[0], local[1], local[2], local[3]});
+
         const double base = sr_ * 60.0 / (static_cast<double>(bpm_.load()) * 4.0);
         const double sh = shuffle_.load();
-        const double len = (s % 2 == 0) ? base * (1.0 + sh) : base * (1.0 - sh);
+        const double len = (t % 2 == 0) ? base * (1.0 + sh) : base * (1.0 - sh);
         const int64_t start = static_cast<int64_t>(nextAt_ + 0.5);
 
-        for (int b = 0; b < 2; ++b) {
-            const uint16_t v = bassSteps_[b][playPat_[b].load()][s].load();
-            const bool gate = v & 1, acc = v & 2, slide = v & 4;
-            const int note = (v >> 8) & 0x7F;
-            if (gate) {
-                bass_[b].noteOn(note, acc, slidePending_[b]);
-                gateOffAt_[b] = slide ? -1 : start + static_cast<int64_t>(len * 0.5);
-            } else {
-                bass_[b].noteOff();
-                gateOffAt_[b] = -1;
-            }
-            slidePending_[b] = gate && slide;
-        }
-        for (int m = 0; m < 2; ++m) {
-            const DrumPattern& dp = pat_[m][playPat_[2 + m].load()];
-            const bool accent = (dp.accent.load() >> s) & 1;
-            for (int d = 0; d < D_COUNT; ++d)
-                if ((dp.steps[d].load() >> s) & 1) {
-                    if (m == 0) d808_.trigger(d, accent ? 1.0f : 0.72f);
-                    else d909_.trigger(d, accent ? 1.0f : 0.72f);
+        if (!ended) {
+            for (int b = 0; b < 2; ++b) {
+                const uint16_t v = bassSteps_[b][playPat_[b].load()][local[b]].load();
+                const bool gate = v & 1, acc = v & 2, slide = v & 4;
+                const int note = (v >> 8) & 0x7F;
+                if (gate) {
+                    bass_[b].noteOn(note, acc, slidePending_[b]);
+                    gateOffAt_[b] = slide ? -1 : start + static_cast<int64_t>(len * 0.5);
+                } else {
+                    bass_[b].noteOff();
+                    gateOffAt_[b] = -1;
                 }
+                slidePending_[b] = gate && slide;
+            }
+            for (int m = 0; m < 2; ++m) {
+                const DrumPattern& dp = pat_[m][playPat_[2 + m].load()];
+                const int ls = local[2 + m];
+                const bool accent = (dp.accent.load() >> ls) & 1;
+                for (int d = 0; d < D_COUNT; ++d)
+                    if ((dp.steps[d].load() >> ls) & 1) {
+                        if (m == 0) d808_.trigger(d, accent ? 1.0f : 0.72f);
+                        else d909_.trigger(d, accent ? 1.0f : 0.72f);
+                    }
+            }
         }
         nextAt_ += len;
-        step_ = (step_ + 1) % kSteps;
+        ++tick_;
     }
 
     void loadDemo() {
@@ -262,6 +369,7 @@ private:
         bass_[1].setParam(P303_WAVE, 1.f);
         bass_[1].setParam(P303_CUTOFF, 0.5f);
         bass_[1].setParam(P303_VOLUME, 0.5f);
+        songLen_.store(4);
     }
 
     float sr_;
@@ -271,19 +379,22 @@ private:
     EffectsRack fx_;
     std::atomic<uint16_t> bassSteps_[2][kPatterns][kSteps];
     DrumPattern pat_[2][kPatterns];
-    std::atomic<int> selPat_[RACK_COUNT], playPat_[RACK_COUNT];
-    std::atomic<bool> mute_[RACK_COUNT], solo_[RACK_COUNT], pcfSend_[RACK_COUNT];
-    std::atomic<float> bpm_{124.f}, shuffle_{0.f}, gain_[CH_COUNT];
+    std::atomic<uint8_t> song_[kSongBars][RACK_COUNT];
+    std::atomic<int> selPat_[RACK_COUNT], playPat_[RACK_COUNT], stepLen_[RACK_COUNT], curRack_[RACK_COUNT];
+    std::atomic<bool> mute_[RACK_COUNT], solo_[RACK_COUNT], pcfSend_[RACK_COUNT], distSend_[RACK_COUNT], compSend_[RACK_COUNT];
+    std::atomic<float> delaySend_[RACK_COUNT], gain_[RACK_COUNT], pan_[RACK_COUNT], panL_[RACK_COUNT], panR_[RACK_COUNT];
+    std::atomic<float> bpm_{124.f}, shuffle_{0.f};
     std::atomic<bool> startReq_{false}, stopReq_{false}, playing_{false};
-    std::atomic<int> curStep_{-1};
+    std::atomic<bool> songMode_{false}, loopOn_{false};
+    std::atomic<int> curStep_{-1}, songBar_{0}, startBar_{0}, jumpReq_{-1}, songLen_{4}, loopStart_{0}, loopLen_{1};
     std::vector<float> rec_;
     std::atomic<int> recState_{0};
     int recBars_ = 1, recBarCount_ = 0;
     size_t recWrite_ = 0;
     // nur Audio-Thread
-    int64_t pos_ = 0;
+    int64_t pos_ = 0, tick_ = 0;
+    int bar_ = 0;
     double nextAt_ = 0.0;
-    int step_ = 0;
     int64_t gateOffAt_[2] = {-1, -1};
     int64_t previewOff_[2] = {0, 0};
     bool slidePending_[2] = {false, false};

@@ -236,4 +236,105 @@ JNIEXPORT jint JNICALL FN(recCopy)(JNIEnv* env, jobject, jfloatArray dst) {
     return n / 2;
 }
 
+JNIEXPORT void JNICALL FN(setPan)(JNIEnv*, jobject, jint ch, jfloat v) {
+    if (auto* e = g.engine()) e->setPan(ch, v);
+}
+JNIEXPORT jfloat JNICALL FN(getPan)(JNIEnv*, jobject, jint ch) {
+    auto* e = g.engine();
+    return e ? e->pan(ch) : 0.5f;
+}
+JNIEXPORT void JNICALL FN(setDelaySend)(JNIEnv*, jobject, jint ch, jfloat v) {
+    if (auto* e = g.engine()) e->setDelaySend(ch, v);
+}
+JNIEXPORT jfloat JNICALL FN(getDelaySend)(JNIEnv*, jobject, jint ch) {
+    auto* e = g.engine();
+    return e ? e->delaySend(ch) : 0.f;
+}
+JNIEXPORT void JNICALL FN(setDistSend)(JNIEnv*, jobject, jint ch, jboolean on) {
+    if (auto* e = g.engine()) e->setDistSend(ch, on);
+}
+JNIEXPORT jboolean JNICALL FN(getDistSend)(JNIEnv*, jobject, jint ch) {
+    auto* e = g.engine();
+    return e ? e->distSend(ch) : false;
+}
+JNIEXPORT void JNICALL FN(setCompSend)(JNIEnv*, jobject, jint ch, jboolean on) {
+    if (auto* e = g.engine()) e->setCompSend(ch, on);
+}
+JNIEXPORT jboolean JNICALL FN(getCompSend)(JNIEnv*, jobject, jint ch) {
+    auto* e = g.engine();
+    return e ? e->compSend(ch) : false;
+}
+JNIEXPORT jfloat JNICALL FN(gainReduction)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->fx().gainReduction() : 0.f;
+}
+JNIEXPORT void JNICALL FN(setPcfPattern)(JNIEnv*, jobject, jint i) {
+    if (auto* e = g.engine()) e->fx().setPcfPattern(i);
+}
+JNIEXPORT jint JNICALL FN(getPcfPattern)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->fx().pcfPattern() : 0;
+}
+JNIEXPORT jint JNICALL FN(delaySteps)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->fx().delaySteps() : 1;
+}
+JNIEXPORT void JNICALL FN(setStepLen)(JNIEnv*, jobject, jint rack, jint n) {
+    if (auto* e = g.engine()) e->setStepLen(rack, n);
+}
+JNIEXPORT jint JNICALL FN(stepLen)(JNIEnv*, jobject, jint rack) {
+    auto* e = g.engine();
+    return e ? e->stepLen(rack) : 16;
+}
+JNIEXPORT jint JNICALL FN(currentRackStep)(JNIEnv*, jobject, jint rack) {
+    auto* e = g.engine();
+    return e ? e->currentStep(rack) : -1;
+}
+JNIEXPORT void JNICALL FN(setSongMode)(JNIEnv*, jobject, jboolean on) {
+    if (auto* e = g.engine()) e->setSongMode(on);
+}
+JNIEXPORT jboolean JNICALL FN(songMode)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->songMode() : false;
+}
+JNIEXPORT void JNICALL FN(setSongPattern)(JNIEnv*, jobject, jint bar, jint rack, jint pat) {
+    if (auto* e = g.engine()) e->setSongPattern(bar, rack, pat);
+}
+JNIEXPORT jint JNICALL FN(songPattern)(JNIEnv*, jobject, jint bar, jint rack) {
+    auto* e = g.engine();
+    return e ? e->songPattern(bar, rack) : 0;
+}
+JNIEXPORT void JNICALL FN(songFromSelection)(JNIEnv*, jobject, jint bar) {
+    if (auto* e = g.engine()) e->songFromSelection(bar);
+}
+JNIEXPORT void JNICALL FN(setSongLen)(JNIEnv*, jobject, jint n) {
+    if (auto* e = g.engine()) e->setSongLen(n);
+}
+JNIEXPORT jint JNICALL FN(songLen)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->songLen() : 1;
+}
+JNIEXPORT void JNICALL FN(setLoop)(JNIEnv*, jobject, jboolean on, jint start, jint len) {
+    if (auto* e = g.engine()) e->setLoop(on, start, len);
+}
+JNIEXPORT jboolean JNICALL FN(loopOn)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->loopOn() : false;
+}
+JNIEXPORT jint JNICALL FN(loopStart)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->loopStart() : 0;
+}
+JNIEXPORT jint JNICALL FN(loopLen)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->loopLen() : 1;
+}
+JNIEXPORT void JNICALL FN(setBar)(JNIEnv*, jobject, jint bar) {
+    if (auto* e = g.engine()) e->setBar(bar);
+}
+JNIEXPORT jint JNICALL FN(songBar)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->songBar() : 0;
+}
+
 }  // extern "C"

@@ -52,6 +52,35 @@ object Native {
     external fun recFrames(): Int
     external fun sampleRate(): Int
     external fun recCopy(dst: FloatArray): Int
+    external fun setPan(ch: Int, v: Float)
+    external fun getPan(ch: Int): Float
+    external fun setDelaySend(ch: Int, v: Float)
+    external fun getDelaySend(ch: Int): Float
+    external fun setDistSend(ch: Int, on: Boolean)
+    external fun getDistSend(ch: Int): Boolean
+    external fun setCompSend(ch: Int, on: Boolean)
+    external fun getCompSend(ch: Int): Boolean
+    external fun gainReduction(): Float
+    external fun setPcfPattern(i: Int)
+    external fun getPcfPattern(): Int
+    external fun delaySteps(): Int
+
+    external fun setStepLen(rack: Int, n: Int)
+    external fun stepLen(rack: Int): Int
+    external fun currentRackStep(rack: Int): Int
+    external fun setSongMode(on: Boolean)
+    external fun songMode(): Boolean
+    external fun setSongPattern(bar: Int, rack: Int, pat: Int)
+    external fun songPattern(bar: Int, rack: Int): Int
+    external fun songFromSelection(bar: Int)
+    external fun setSongLen(n: Int)
+    external fun songLen(): Int
+    external fun setLoop(on: Boolean, start: Int, len: Int)
+    external fun loopOn(): Boolean
+    external fun loopStart(): Int
+    external fun loopLen(): Int
+    external fun setBar(bar: Int)
+    external fun songBar(): Int
     external fun getDrumParam(machine: Int, voice: Int, id: Int): Float
     external fun getGain(ch: Int): Float
 }
@@ -73,8 +102,9 @@ fun noteName(n: Int) = NOTE_NAMES[n % 12] + (n / 12 - 1)
 /** Reihenfolge wie enum FxParam in effects.h */
 object Fx {
     const val PCF_ON = 0; const val PCF_FREQ = 1; const val PCF_RESO = 2; const val PCF_DEPTH = 3; const val PCF_MIX = 4
-    const val DIST_ON = 5; const val DIST_DRIVE = 6; const val DIST_TONE = 7; const val DIST_MIX = 8
+    const val DIST_ON = 5; const val DIST_DRIVE = 6; const val DIST_SHAPE = 7; const val DIST_MIX = 8
     const val DLY_ON = 9; const val DLY_TIME = 10; const val DLY_FB = 11; const val DLY_MIX = 12
     const val COMP_ON = 13; const val COMP_THR = 14; const val COMP_RATIO = 15; const val COMP_MAKEUP = 16
     const val MASTER = 17
+    const val PCF_MODE = 18; const val PCF_PATTERN = 19; const val DLY_MODE = 20; const val DLY_PAN = 21
 }

@@ -1,4 +1,7 @@
-// ReHeinz338 - Effektkette: PCF (musterkontrollierter Filter) -> Distortion -> Stereo-Delay -> Kompressor -> Master
+// ReHeinz338 - Effekte
+// Pro Kanal einschaltbar (Insert): PCF (musterkontrollierter Filter), Distortion, Kompressor.
+// Delay als Send mit Rueckweg, Master-Kompressor und Master-Lautstaerke am Ende.
+// Jeder Kanal hat eigenen Filter-/Kompressorzustand, die Einstellwerte sind gemeinsam.
 #pragma once
 #include <atomic>
 #include <vector>
@@ -9,11 +12,19 @@ namespace rh {
 
 enum FxParam {
     FX_PCF_ON = 0, FX_PCF_FREQ, FX_PCF_RESO, FX_PCF_DEPTH, FX_PCF_MIX,
-    FX_DIST_ON, FX_DIST_DRIVE, FX_DIST_TONE, FX_DIST_MIX,
+    FX_DIST_ON, FX_DIST_DRIVE, FX_DIST_SHAPE, FX_DIST_MIX,
     FX_DLY_ON, FX_DLY_TIME, FX_DLY_FB, FX_DLY_MIX,
     FX_COMP_ON, FX_COMP_THR, FX_COMP_RATIO, FX_COMP_MAKEUP,
-    FX_MASTER, FX_COUNT
+    FX_MASTER,
+    FX_PCF_MODE,     // 0 = Tiefpass, 1 = Bandpass
+    FX_PCF_PATTERN,  // 0..1 -> Muster 1..24
+    FX_DLY_MODE,     // 0 = Schritte, 1 = Triolen (2/3 der Zeit)
+    FX_DLY_PAN,      // Lage des Echos (0.5 = Mitte)
+    FX_COUNT
 };
+
+constexpr int kFxChannels = 5;  // 4 Kanaele + Master (Index 4)
+constexpr int kPcfPatterns = 24;
 
 class EffectsRack {
 public:
@@ -21,17 +32,19 @@ public:
         sr_ = sampleRate;
         atk_ = std::exp(-1.f / (0.005f * sr_));
         rel_ = std::exp(-1.f / (0.12f * sr_));
-        delayLen_ = static_cast<int>(sr_ * 2.0f);
+        delayLen_ = static_cast<int>(sr_ * 3.0f);
         dl_.assign(delayLen_, 0.f);
         dr_.assign(delayLen_, 0.f);
         const float def[FX_COUNT] = {
             0.f, 0.5f, 0.4f, 0.5f, 0.6f,      // PCF aus
-            0.f, 0.55f, 0.7f, 0.7f,           // Distortion aus
-            0.f, 0.5f, 0.35f, 0.25f,          // Delay aus
-            1.f, 0.55f, 0.35f, 0.3f,          // Kompressor an, mild
-            0.85f};
+            0.f, 0.55f, 0.3f, 0.7f,           // Distortion aus
+            0.f, 0.15f, 0.35f, 0.5f,          // Delay aus (Zeit 4 Schritte)
+            1.f, 0.55f, 0.35f, 0.3f,          // Master-Kompressor an, mild
+            0.85f,
+            0.f, 0.f, 0.f, 0.5f};
         for (int i = 0; i < FX_COUNT; ++i) p_[i].store(def[i]);
-        for (int s = 0; s < 16; ++s) pcf_[s].store((s % 4 == 0) ? 0.9f : ((s % 2 == 0) ? 0.5f : 0.2f));
+        for (int k = 0; k < kPcfPatterns; ++k)
+            for (int s = 0; s < 16; ++s) pcf_[k][s].store((s % 4 == 0) ? 0.9f : ((s % 2 == 0) ? 0.5f : 0.2f));
     }
 
     void set(int id, float v) {
@@ -39,121 +52,161 @@ public:
         p_[id].store(std::min(1.f, std::max(0.f, v)), std::memory_order_relaxed);
     }
     float get(int id) const { return p_[id].load(std::memory_order_relaxed); }
-    void setPcfStep(int s, float v) {
-        if (s >= 0 && s < 16) pcf_[s].store(std::min(1.f, std::max(0.f, v)));
-    }
-    float pcfStep(int s) const { return pcf_[s].load(); }
 
-    // Audio-Thread: vor jedem Block bzw. bei jedem Schritt
+    int pcfPattern() const { return std::min(kPcfPatterns - 1, static_cast<int>(get(FX_PCF_PATTERN) * (kPcfPatterns - 1) + 0.5f)); }
+    void setPcfPattern(int i) { set(FX_PCF_PATTERN, std::min(kPcfPatterns - 1, std::max(0, i)) / float(kPcfPatterns - 1)); }
+    void setPcfStep(int s, float v) {
+        if (s >= 0 && s < 16) pcf_[pcfPattern()][s].store(std::min(1.f, std::max(0.f, v)));
+    }
+    float pcfStep(int s) const { return pcf_[pcfPattern()][s & 15].load(); }
+    int delaySteps() const { return 1 + static_cast<int>(get(FX_DLY_TIME) * 15.f + 0.5f); }
+
+    // ---- Audio-Thread ----
     void setTempo(float bpm) { stepSamples_ = sr_ * 60.f / (bpm * 4.f); }
-    void setStep(int s) { step_ = s; }
+    void setStep(int s) { step_ = s & 15; }
 
     float meterL() const { return meterL_.load(std::memory_order_relaxed); }
     float meterR() const { return meterR_.load(std::memory_order_relaxed); }
+    // Pegelabsenkung aller aktiven Kompressoren in dB (positiv), Spitzenwert mit Abfall
+    float gainReduction() const { return gr_.load(std::memory_order_relaxed); }
 
-    // PCF: wird vom Engine nur mit den Kanaelen gespeist, deren PCF-Send an ist
-    void pcf(float& l, float& r) {
-        // ---- PCF: Tiefpass, Grenzfrequenz folgt dem Schrittmuster ----
-        if (get(FX_PCF_ON) > 0.5f) {
-            const float sv = pcf_[step_ & 15].load(std::memory_order_relaxed);
-            const float target = 90.f * std::exp2(get(FX_PCF_FREQ) * 6.f + (sv - 0.5f) * get(FX_PCF_DEPTH) * 8.f);
-            fc_ += (target - fc_) * 0.002f;
-            const float fcl = std::min(std::max(fc_, 40.f), sr_ * 0.4f);
-            const float g = std::tan(kPi * fcl / sr_);
-            const float k = 2.f - 1.9f * get(FX_PCF_RESO);
-            const float a1 = 1.f / (1.f + g * (g + k)), a2 = g * a1, a3 = g * a2;
-            const float mix = get(FX_PCF_MIX);
-            l = l + (svf(l, a1, a2, a3, ic1_[0], ic2_[0]) - l) * mix;
-            r = r + (svf(r, a1, a2, a3, ic1_[1], ic2_[1]) - r) * mix;
-        }
+    // einmal pro Sample: PCF-Koeffizienten
+    void tick() {
+        if (get(FX_PCF_ON) <= 0.5f) return;
+        const float sv = pcf_[pcfPattern()][step_].load(std::memory_order_relaxed);
+        const float target = 90.f * std::exp2(get(FX_PCF_FREQ) * 6.f + (sv - 0.5f) * get(FX_PCF_DEPTH) * 8.f);
+        fc_ += (target - fc_) * 0.002f;
+        const float fcl = std::min(std::max(fc_, 40.f), sr_ * 0.4f);
+        const float g = std::tan(kPi * fcl / sr_);
+        const float k = 2.f - 1.9f * get(FX_PCF_RESO);
+        a1_ = 1.f / (1.f + g * (g + k));
+        a2_ = g * a1_;
+        a3_ = g * a2_;
+        pcfK_ = k;
     }
 
-    void process(float& l, float& r) {
-        // ---- Distortion ----
-        if (get(FX_DIST_ON) > 0.5f) {
-            const float dv = get(FX_DIST_DRIVE);
-            const float drive = 1.f + dv * dv * 45.f;
-            const float mix = get(FX_DIST_MIX);
-            const float tone = 0.05f + get(FX_DIST_TONE) * 0.6f;
-            const float dl = fastTanh(l * drive) / std::sqrt(drive * 0.12f + 1.f);
-            const float dr = fastTanh(r * drive) / std::sqrt(drive * 0.12f + 1.f);
-            toneL_ += tone * (dl - toneL_);
-            toneR_ += tone * (dr - toneR_);
-            l = l + (toneL_ - l) * mix;
-            r = r + (toneR_ - r) * mix;
-        }
-        // ---- Stereo-Delay (Ping-Pong, tempo-synchron) ----
-        if (get(FX_DLY_ON) > 0.5f) {
-            static const float mult[6] = {0.75f, 1.f, 1.5f, 2.f, 3.f, 4.f};  // in 16tel-Schritten
-            const int idx = std::min(5, static_cast<int>(get(FX_DLY_TIME) * 6.f));
-            int len = static_cast<int>(stepSamples_ * mult[idx]);
-            len = std::min(std::max(len, 64), delayLen_ - 1);
-            const int rp = (wp_ - len + delayLen_) % delayLen_;
-            const float yl = dl_[rp], yr = dr_[rp];
-            const float fb = get(FX_DLY_FB) * 0.85f;
-            fbL_ += 0.35f * (yr - fbL_);  // Rueckkopplung leicht abdunkeln
-            fbR_ += 0.35f * (yl - fbR_);
-            dl_[wp_] = l + fbL_ * fb;
-            dr_[wp_] = r + fbR_ * fb;
+    void pcf(int ch, float& l, float& r) {
+        if (get(FX_PCF_ON) <= 0.5f) return;
+        const float mix = get(FX_PCF_MIX);
+        const bool bp = get(FX_PCF_MODE) > 0.5f;
+        l = l + (svf(l, ch, 0, bp) - l) * mix;
+        r = r + (svf(r, ch, 1, bp) - r) * mix;
+    }
+
+    void dist(int ch, float& l, float& r) {
+        if (get(FX_DIST_ON) <= 0.5f) return;
+        const float dv = get(FX_DIST_DRIVE);
+        const float drive = 1.f + dv * dv * 45.f;
+        const float sh = get(FX_DIST_SHAPE);
+        const float norm = 1.f / std::sqrt(drive * 0.12f + 1.f);
+        const float mix = get(FX_DIST_MIX);
+        const float wl = shape(l * drive, sh) * norm, wr = shape(r * drive, sh) * norm;
+        toneL_[ch] += 0.45f * (wl - toneL_[ch]);
+        toneR_[ch] += 0.45f * (wr - toneR_[ch]);
+        l = l + (toneL_[ch] - l) * mix;
+        r = r + (toneR_[ch] - r) * mix;
+    }
+
+    // Kompressor eines Kanals (ch 0..3) oder des Masters (ch 4, nur wenn FX_COMP_ON)
+    void comp(int ch, float& l, float& r) {
+        if (ch == 4 && get(FX_COMP_ON) <= 0.5f) return;
+        const float thrDb = -36.f + get(FX_COMP_THR) * 36.f;
+        const float ratio = 1.f + get(FX_COMP_RATIO) * 9.f;
+        const float peak = std::max(std::fabs(l), std::fabs(r));
+        float& env = env_[ch];
+        env = peak + (env - peak) * (peak > env ? atk_ : rel_);
+        const float db = 20.f * std::log10(std::max(env, 1e-5f));
+        float gr = 0.f;
+        if (db > thrDb) gr = (thrDb - db) * (1.f - 1.f / ratio);
+        const float makeup = get(FX_COMP_MAKEUP) * 12.f * (1.f - 1.f / ratio);
+        const float gain = std::pow(10.f, (gr + makeup) / 20.f);
+        l *= gain;
+        r *= gain;
+        grPeak_ = std::max(grPeak_, -gr);
+    }
+
+    // Delay: Eingang = Summe der Sends, Rueckgabe = Echo (mit Pegel und Lage)
+    void delay(float inL, float inR, float& outL, float& outR) {
+        outL = outR = 0.f;
+        if (get(FX_DLY_ON) <= 0.5f) {
+            dl_[wp_] = 0.f;
+            dr_[wp_] = 0.f;
             wp_ = (wp_ + 1) % delayLen_;
-            const float mix = get(FX_DLY_MIX);
-            l += yl * mix;
-            r += yr * mix;
+            return;
         }
-        // ---- Kompressor ----
-        if (get(FX_COMP_ON) > 0.5f) {
-            const float thrDb = -36.f + get(FX_COMP_THR) * 36.f;
-            const float ratio = 1.f + get(FX_COMP_RATIO) * 9.f;
-            const float peak = std::max(std::fabs(l), std::fabs(r));
-            const float coef = peak > env_ ? atk_ : rel_;
-            env_ = peak + (env_ - peak) * coef;
-            const float db = 20.f * std::log10(std::max(env_, 1e-5f));
-            float gr = 0.f;
-            if (db > thrDb) gr = (thrDb - db) * (1.f - 1.f / ratio);
-            const float makeup = get(FX_COMP_MAKEUP) * 12.f * (1.f - 1.f / ratio) + 0.f;
-            const float gain = std::pow(10.f, (gr + makeup) / 20.f);
-            l *= gain;
-            r *= gain;
-        }
-        // ---- Master + weiche Begrenzung ----
+        float len = stepSamples_ * static_cast<float>(delaySteps());
+        if (get(FX_DLY_MODE) > 0.5f) len *= 2.f / 3.f;
+        const int n = std::min(std::max(static_cast<int>(len), 64), delayLen_ - 1);
+        const int rp = (wp_ - n + delayLen_) % delayLen_;
+        const float yl = dl_[rp], yr = dr_[rp];
+        const float fb = get(FX_DLY_FB) * 0.85f;
+        fbL_ += 0.35f * (yr - fbL_);  // Ping-Pong, Rueckkopplung leicht abdunkeln
+        fbR_ += 0.35f * (yl - fbR_);
+        dl_[wp_] = inL + fbL_ * fb;
+        dr_[wp_] = inR + fbR_ * fb;
+        wp_ = (wp_ + 1) % delayLen_;
+        const float mix = get(FX_DLY_MIX) * 2.f;  // 0.5 = Einheit
+        const float pan = get(FX_DLY_PAN);
+        outL = yl * mix * std::min(1.f, 2.f * (1.f - pan));
+        outR = yr * mix * std::min(1.f, 2.f * pan);
+    }
+
+    // Master: Kompressor, Lautstaerke, weiche Begrenzung, Pegelanzeige
+    void master(float& l, float& r) {
+        comp(4, l, r);
         const float m = get(FX_MASTER) * 1.15f;
         l = fastTanh(l * m);
         r = fastTanh(r * m);
-        // Pegelanzeige (Spitze mit Abfall)
-        const float al = std::fabs(l), ar = std::fabs(r);
-        mL_ = std::max(al, mL_ * 0.9998f);
-        mR_ = std::max(ar, mR_ * 0.9998f);
+        mL_ = std::max(std::fabs(l), mL_ * 0.9998f);
+        mR_ = std::max(std::fabs(r), mR_ * 0.9998f);
         if (++meterCnt_ >= 512) {
             meterCnt_ = 0;
             meterL_.store(mL_, std::memory_order_relaxed);
             meterR_.store(mR_, std::memory_order_relaxed);
+            gr_.store(grPeak_, std::memory_order_relaxed);
+            grPeak_ *= 0.6f;
         }
     }
 
 private:
-    static float svf(float in, float a1, float a2, float a3, float& ic1, float& ic2) {
+    static float shape(float y, float sh) {
+        const float soft = fastTanh(y);
+        const float hard = std::min(1.f, std::max(-1.f, y));
+        if (sh < 0.5f) {
+            const float t = sh * 2.f;
+            return soft + (hard - soft) * t;
+        }
+        const float t = (sh - 0.5f) * 2.f;
+        const float fold = std::sin(std::min(std::max(y, -6.f), 6.f) * 1.1f);
+        return hard + (fold - hard) * t;
+    }
+    // TPT-Zustandsfilter: Tiefpass (v2) oder Bandpass (v1)
+    float svf(float in, int ch, int side, bool bp) {
+        float& ic1 = ic1_[ch][side];
+        float& ic2 = ic2_[ch][side];
         const float v3 = in - ic2;
-        const float v1 = a1 * ic1 + a2 * v3;
-        const float v2 = ic2 + a2 * ic1 + a3 * v3;
+        const float v1 = a1_ * ic1 + a2_ * v3;
+        const float v2 = ic2 + a2_ * ic1 + a3_ * v3;
         ic1 = 2.f * v1 - ic1;
         ic2 = 2.f * v2 - ic2;
-        return v2;
+        return bp ? v1 * pcfK_ : v2;
     }
 
     float sr_ = 48000.f;
     std::atomic<float> p_[FX_COUNT];
-    std::atomic<float> pcf_[16];
-    std::atomic<float> meterL_{0.f}, meterR_{0.f};
+    std::atomic<float> pcf_[kPcfPatterns][16];
+    std::atomic<float> meterL_{0.f}, meterR_{0.f}, gr_{0.f};
     float stepSamples_ = 6000.f;
     int step_ = 0;
-    float fc_ = 1000.f, ic1_[2] = {0, 0}, ic2_[2] = {0, 0};
-    float toneL_ = 0, toneR_ = 0;
+    float fc_ = 1000.f, a1_ = 0, a2_ = 0, a3_ = 0, pcfK_ = 1.f;
+    float ic1_[kFxChannels][2] = {}, ic2_[kFxChannels][2] = {};
+    float toneL_[kFxChannels] = {}, toneR_[kFxChannels] = {};
+    float env_[kFxChannels] = {};
     std::vector<float> dl_, dr_;
-    int delayLen_ = 96000, wp_ = 0;
+    int delayLen_ = 144000, wp_ = 0;
     float fbL_ = 0, fbR_ = 0;
-    float env_ = 0.f;
-    float atk_ = std::exp(-1.f / (0.005f * 48000.f)), rel_ = std::exp(-1.f / (0.12f * 48000.f));
-    float mL_ = 0, mR_ = 0;
+    float atk_ = 0.99f, rel_ = 0.999f;
+    float mL_ = 0, mR_ = 0, grPeak_ = 0;
     int meterCnt_ = 0;
 };
 
