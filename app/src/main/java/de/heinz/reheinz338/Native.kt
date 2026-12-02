@@ -81,6 +81,7 @@ object Native {
     external fun loopLen(): Int
     external fun setBar(bar: Int)
     external fun songBar(): Int
+    /** Drum-Parameter: 0 LEVEL, 1 TUNE, 2 DECAY, 3 SNAPPY, 4 ATT, 5 TONE */
     external fun getDrumParam(machine: Int, voice: Int, id: Int): Float
     external fun getGain(ch: Int): Float
 
@@ -94,6 +95,9 @@ object Native {
     /** DRUM 1: 0 LT/LC, 1 MT/MC, 2 HT/HC (Stimmen 2..4), RS/CL (5), CP/MA (6): true = Alternativ-Stimme. */
     external fun setDrumAlt(voice: Int, on: Boolean)
     external fun getDrumAlt(voice: Int): Boolean
+    external fun setFlam(v: Float)
+    external fun getFlam(): Float
+    external fun channelLevel(ch: Int): Float
     external fun resetProject()
     external fun loadDemoProject()
 }

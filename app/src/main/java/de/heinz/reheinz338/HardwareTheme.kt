@@ -254,7 +254,7 @@ object HW {
         const val wallMixDp = 110f          // Breite des MIX-Streifens in der Wand
         const val wallFxDp = 150f           // Breite des FX-Blocks in der Wand
         const val wallKnobDp = 20f          // Mini-Regler in der Wand
-        const val pianoKeyCornerDp = 3.5f   // abgerundete untere Tastenecken
+        const val pianoKeyCornerDp = 4f   // abgerundete untere Tastenecken
         const val pianoStemWidthDp = 6f     // Silber-Tastersteg auf jeder Klaviertaste
         const val slideSwitchWidthDp = 26f  // Laenge des Schiebeschalters (dp)
         const val slideSwitchGrooves = 4    // Riffeln auf dem Schieber
@@ -294,7 +294,8 @@ object HW {
         val keyHeight: Dp = 22.dp
         val keyHeightPortrait: Dp = 36.dp
         val padLandscape: Dp = G.stepPadHeightDp.dp
-        val padPortrait: Dp = 44.dp
+        val padPortrait: Dp = 52.dp
+        val pad2Landscape: Dp = 46.dp
         val titleBar: Dp = 14.dp
         val patternWidth: Dp = 104.dp
         val mixWidth: Dp = 100.dp

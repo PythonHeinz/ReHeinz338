@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -128,12 +129,13 @@ fun Label(text: String, color: Color, size: Float = HW.G.silkscreenTextSize, mod
 
 /** Titelbalken (PATTERN, MIX, PCF ...) mit optionaler Status-LED rechts. */
 @Composable
-fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boolean? = null, inset: Dp = HW.G.titleInsetDp.dp) {
+fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boolean? = null, inset: Dp = HW.G.titleInsetDp.dp, trailing: (@Composable RowScope.() -> Unit)? = null) {
     Row(
         modifier.fillMaxWidth().height(HW.S.titleBar).background(color).padding(start = inset, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text, color = HW.C.titleText, fontSize = (HW.S.title * HW.G.fontScale).sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+        if (trailing != null) trailing()
         if (led != null) StatusWindow(led)
     }
 }
@@ -153,7 +155,7 @@ internal fun knobColors(s: KnobStyle): Pair<Color, Color> = when (s) {
 
 /** Drehregler: senkrecht ziehen, Doppeltipp = Grundwert. Wert 0..1. Skalenstriche und weisser Zeiger. */
 @Composable
-fun Knob(label: String, value: Float, def: Float, size: Dp, zone: Zone, style: KnobStyle = zone.knob, onChange: (Float) -> Unit) {
+fun Knob(label: String, value: Float, def: Float, size: Dp, zone: Zone, style: KnobStyle = zone.knob, labelSize: Float = HW.G.silkscreenTextSize, onChange: (Float) -> Unit) {
     val state = remember { mutableFloatStateOf(value) }
     LaunchedEffect(value) { state.floatValue = value }
     var v by state
@@ -177,7 +179,7 @@ fun Knob(label: String, value: Float, def: Float, size: Dp, zone: Zone, style: K
             for (i in 0..10) {
                 val a = Math.toRadians(135.0 + 270.0 * i / 10.0)
                 val ca = cos(a).toFloat(); val sa = sin(a).toFloat()
-                drawLine(zone.tick, Offset(c.x + outer * 0.84f * ca, c.y + outer * 0.84f * sa), Offset(c.x + outer * ca, c.y + outer * sa), 1.2f)
+                drawLine(zone.tick, Offset(c.x + outer * 0.80f * ca, c.y + outer * 0.80f * sa), Offset(c.x + outer * ca, c.y + outer * sa), 2.1f, StrokeCap.Round)
             }
             val (top, bot) = knobColors(style)
             val dx = HW.G.knobShadowDx.dp.toPx(); val dy = HW.G.knobShadowDy.dp.toPx()
@@ -192,7 +194,7 @@ fun Knob(label: String, value: Float, def: Float, size: Dp, zone: Zone, style: K
             drawLine(HW.C.knobPointerUnder, p0, p1, r * 0.22f, StrokeCap.Round)
             drawLine(HW.C.knobPointer, p0, p1, r * 0.13f, StrokeCap.Round)
         }
-        if (label.isNotEmpty()) Label(label, zone.label)
+        if (label.isNotEmpty()) Label(label, zone.label, labelSize, Modifier.wrapContentWidth(unbounded = true))
     }
 }
 
@@ -395,8 +397,8 @@ fun Piano(baseNote: Int, whites: Int, active: Int, modifier: Modifier, onKey: (I
             }
             drawPath(p, col)
             val cx = x + kw / 2f
-            drawCircle(if (on) HW.C.ledAmber else HW.C.ledOffDark, 2.2.dp.toPx(), Offset(cx, 5.dp.toPx()))
-            drawRect(Brush.horizontalGradient(listOf(HW.C.knobSilverBottom, HW.C.knobSilverTop, HW.C.knobSilverBottom), cx - stemW / 2f, cx + stemW / 2f), Offset(cx - stemW / 2f, 9.dp.toPx()), Size(stemW, kh * 0.32f))
+            drawCircle(if (on) HW.C.ledAmber else HW.C.ledOffDark, 2.2.dp.toPx(), Offset(cx, kh * 0.64f))
+            drawRect(Brush.horizontalGradient(listOf(HW.C.knobSilverBottom, HW.C.knobSilverTop, HW.C.knobSilverBottom), cx - stemW / 2f, cx + stemW / 2f), Offset(cx - stemW / 2f, kh * 0.70f), Size(stemW, kh * 0.24f))
         }
         for (i in 0 until whites) key(i * w + 1f, w - 2f, h, if (whiteNote(i) == active) HW.C.pianoActive else HW.C.pianoWhite, whiteNote(i) == active, HW.C.knobSilverTop)
         for (i in 0 until whites) if (hasBlackAfter(i, whites))

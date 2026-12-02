@@ -83,6 +83,7 @@ private fun ReHeinzApp() {
             for (r in 0 until 4) st.rackStep[r] = Native.currentRackStep(r)
             st.meterL = Native.meter(0)
             st.meterR = Native.meter(1)
+            for (c in 0 until 4) st.chLevel[c] = Native.channelLevel(c)
             st.gr = Native.gainReduction()
             if (st.songMode) st.bar = Native.songBar()   // im Pattern-Modus bleibt die Taktanzeige stehen
             delay(30)
@@ -185,10 +186,12 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
     val knob = if (portrait) 28.dp else 26.dp
     fun applyLoop() { Native.setLoop(st.loopOn, st.loopStart, st.loopLen) }
     val mid: @Composable RowScope.() -> Unit = {
+        Btn("-", false, z, Modifier.width(22.dp), h = 26.dp) { st.bpm = (st.bpm - 1f).coerceAtLeast(60f); Native.setBpm(st.bpm) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Label(HW.T.tempo, z.label)
             SevenSeg("%03d".format(st.bpm.toInt()), 20.dp)
         }
+        Btn("+", false, z, Modifier.width(22.dp), h = 26.dp) { st.bpm = (st.bpm + 1f).coerceAtMost(180f); Native.setBpm(st.bpm) }
         Knob("", (st.bpm - 60f) / 120f, 0.53f, knob, z) { st.bpm = 60f + it * 120f; Native.setBpm(st.bpm) }
         HFader(HW.T.shuffle, st.shuffle, 0f, z) { st.shuffle = it; Native.setShuffle(it) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

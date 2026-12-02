@@ -391,6 +391,22 @@ int main(int argc, char** argv) {
         e.resetProject();
         CHECK(!e.drumAlt(rh::D_CP), "INIT setzt Umschalter zurueck");
     }
+    {
+        // DRUM 2: Ride (Platz D_CB), Flam, ATT/TONE
+        for (int mode = 0; mode < 3; ++mode) {
+            rh::Engine e(sr);
+            e.resetProject();
+            if (mode == 1) e.setFlam(0.8f);
+            if (mode == 2) { e.setDrumParam(1, rh::D_SD, rh::DP_TONE, 1.f); e.setDrumParam(1, rh::D_SD, rh::DP_SNAPPY, 0.f); }
+            const int v = mode == 2 ? rh::D_SD : (mode == 1 ? rh::D_BD : rh::D_CB);
+            e.setDrumStep(1, v, 0, true);
+            e.setPlaying(true);
+            std::vector<float> b(512);
+            float pk = 0; bool fin = true;
+            for (int n = 0; n < sr / 256; ++n) { e.render(b.data(), 256); for (float x : b) { if (!std::isfinite(x)) fin = false; pk = std::max(pk, std::fabs(x)); } }
+            CHECK(fin && pk > 0.01f, mode == 0 ? "909 Ride klingt" : (mode == 1 ? "909 Flam klingt endlich" : "909 TONE/SNAP klingt"));
+        }
+    }
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;
 }

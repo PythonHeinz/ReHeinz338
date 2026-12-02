@@ -186,3 +186,84 @@ fun RotarySelector(labels: List<String>, sel: Int, zone: Zone, onSelect: (Int) -
         }
     }
 }
+
+/** Senkrechter Schiebeschalter mit geriffeltem Schieber; 'up' = Schieber oben. */
+@Composable
+fun SlideSwitchV(up: Boolean, modifier: Modifier = Modifier, onToggle: () -> Unit) {
+    Canvas(modifier.size(14.dp, HW.G.slideSwitchWidthDp.dp).clickable(onClick = onToggle)) {
+        val w = size.width; val h = size.height
+        drawRoundRect(HW.C.slideSwitchBody, Offset(w * 0.3f, 0f), Size(w * 0.4f, h), CornerRadius(w * 0.2f))
+        val kh = h * 0.5f
+        val y = if (up) 0f else h - kh
+        drawRoundRect(Brush.horizontalGradient(listOf(HW.C.knobSilverBottom, HW.C.knobSilverTop, HW.C.knobSilverBottom)), Offset(0f, y), Size(w, kh), CornerRadius(2.5f))
+        drawRoundRect(HW.C.steelShadow, Offset(0f, y), Size(w, kh), CornerRadius(2.5f), style = Stroke(1f))
+        val n = HW.G.slideSwitchGrooves
+        for (i in 0 until n) {
+            val gy = y + kh * (i + 1) / (n + 1)
+            drawLine(HW.C.slideSwitchGroove, Offset(w * 0.15f, gy), Offset(w * 0.85f, gy), 1.2f)
+        }
+    }
+}
+
+/** Cremefarbenes Instrumenten-Schildchen (DRUM 1). */
+@Composable
+fun Badge(text: String, modifier: Modifier = Modifier, selected: Boolean = false, h: Dp = 16.dp, onClick: (() -> Unit)? = null) {
+    val shape = RoundedCornerShape(2.dp)
+    Box(
+        modifier.padding(horizontal = 2.dp).fillMaxWidth().height(h).background(HW.C.drum1LabelBadgeBg, shape)
+            .border(if (selected) 1.5.dp else 0.dp, if (selected) HW.C.ledAmber else Color.Transparent, shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = HW.C.drum1LabelBadgeText, fontSize = (7.5f * HW.G.fontScale).sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+    }
+}
+
+/** Kanal-Pegel als kurze LED-Kette (gruen/gelb/rot), z. B. im MIX-Titelbalken. */
+@Composable
+fun LevelChain(level: Float, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(40.dp, 7.dp)) {
+        val n = 6
+        val w = size.width / n
+        for (i in 0 until n) {
+            val th = listOf(0.02f, 0.07f, 0.16f, 0.32f, 0.6f, 0.9f)[i]
+            val col = if (i >= 5) HW.C.ledRed else if (i >= 4) HW.C.ledAmber else HW.C.ledGreen
+            drawRect(if (level >= th) col else HW.C.ledOffDark, Offset(i * w + 1f, 0f), Size(w - 2f, size.height))
+        }
+    }
+}
+
+/** Zweispurige Stereo-LED-Kette: CLIP, -6, -12, -24, -36 dB (oben links, unten rechts). */
+@Composable
+fun StereoLedChain(l: Float, r: Float, zone: Zone, modifier: Modifier = Modifier) {
+    val th = listOf(0.0158f, 0.063f, 0.25f, 0.5f, 0.98f)       // -36, -24, -12, -6, CLIP
+    val names = listOf("-36", "-24", "-12", "-6", "CLIP")
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        for (ch in 0..1) {
+            val v = if (ch == 0) l else r
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (i in th.indices) Box(Modifier.size(11.dp, 6.dp).background(if (v >= th[i]) (if (i == 4) HW.C.ledRed else if (i == 3) HW.C.ledAmber else HW.C.ledGreen) else HW.C.ledOffDark, RoundedCornerShape(1.dp)))
+            }
+            Spacer(Modifier.height(2.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (n in names) Box(Modifier.width(11.dp), contentAlignment = Alignment.Center) { Label(n, zone.label, 5.5f, Modifier.wrapContentWidth(unbounded = true)) }
+        }
+    }
+}
+
+/** Skala unter der GR-Kette: Striche alle 2 dB, Zahlen bei 0, 10, 20 dB. */
+@Composable
+fun GrScale(zone: Zone, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Canvas(Modifier.fillMaxWidth().height(5.dp)) {
+            for (i in 0..10) {
+                val x = size.width * i / 10f
+                drawLine(zone.tick, Offset(x, 0f), Offset(x, if (i % 5 == 0) size.height else size.height * 0.6f), 1.2f)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            for (t in listOf("0", "10", "20")) Label(t, zone.label, 6f)
+        }
+    }
+}

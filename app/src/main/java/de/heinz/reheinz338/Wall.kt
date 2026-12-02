@@ -230,8 +230,9 @@ private fun ZoomOverlay(st: Studio, z: Zoom, rects: HashMap<Zoom, Rect>, areaPos
     }
 }
 
-/** Alle Spalten nebeneinander (AC, LEVEL, TUNE, DECAY). Antippen des Namens hoert das Instrument an. */
+/** Alle Spalten nebeneinander (Potifeld wie im Rack). Antippen eines Schildchens hoert das Instrument an. */
 @Composable
 private fun DrumZoom(m: Int, z: Zone) {
-    DrumKnobField(m, -1, { }, z, false, Modifier.fillMaxWidth())
+    if (m == 0) Drum1Field(-1, { }, z, false, Modifier.fillMaxWidth())
+    else Drum2Field(-1, { }, z, false, Modifier.fillMaxWidth())
 }

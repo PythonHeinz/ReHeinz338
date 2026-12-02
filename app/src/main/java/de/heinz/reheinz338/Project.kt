@@ -33,6 +33,7 @@ object Project {
         o.put("v", VERSION)
         o.put("bpm", st.bpm.toDouble())
         o.put("shuffle", st.shuffle.toDouble())
+        o.put("flam", Native.getFlam().toDouble())
         o.put("accent", Native.getAccentLevel().toDouble())
         o.put("songMode", Native.songMode())
         o.put("songLen", Native.songLen())
@@ -60,7 +61,7 @@ object Project {
         o.put("drums", JSONArray().also { a ->
             for (m in 0 until 2) a.put(JSONObject().apply {
                 if (m == 0) put("alt", iarr(DRUM_VOICES) { v -> if (Native.getDrumAlt(v)) 1 else 0 })
-                put("params", JSONArray().also { pa -> for (v in 0 until DRUM_VOICES) pa.put(farr(4) { i -> Native.getDrumParam(m, v, i) }) })
+                put("params", JSONArray().also { pa -> for (v in 0 until DRUM_VOICES) pa.put(farr(6) { i -> Native.getDrumParam(m, v, i) }) })
                 put("pats", JSONArray().also { pa -> for (p in 0 until 32) pa.put(iarr(DRUM_VOICES + 1) { v -> Native.getPatDrum(m, p, v) }) })
             })
         })
@@ -77,6 +78,7 @@ object Project {
         Native.resetProject()
         st.bpm = o.getDouble("bpm").toFloat().coerceIn(60f, 180f); Native.setBpm(st.bpm)
         st.shuffle = o.getDouble("shuffle").toFloat().coerceIn(0f, 1f); Native.setShuffle(st.shuffle)
+        Native.setFlam(o.optDouble("flam", 0.0).toFloat())
         Native.setAccentLevel(o.optDouble("accent", 1.0).toFloat())
         val fx = o.getJSONArray("fx")
         for (i in 0 until minOf(FX_COUNT, fx.length())) Native.setFx(i, fx.getDouble(i).toFloat())
@@ -106,7 +108,7 @@ object Project {
             val pr = dobj.getJSONArray("params")
             for (v in 0 until minOf(DRUM_VOICES, pr.length())) {
                 val row = pr.getJSONArray(v)
-                for (i in 0 until minOf(4, row.length())) Native.setDrumParam(m, v, i, row.getDouble(i).toFloat())
+                for (i in 0 until minOf(6, row.length())) Native.setDrumParam(m, v, i, row.getDouble(i).toFloat())
             }
             val pats = dobj.getJSONArray("pats")
             for (p in 0 until minOf(32, pats.length())) {

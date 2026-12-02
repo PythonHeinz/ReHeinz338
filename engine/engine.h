@@ -60,6 +60,7 @@ public:
             gain_[r].store(0.8f);
             setPan(r, defPan[r]);
         }
+        for (auto& m : chMeter_) m.store(0.f);
         loadDemo();
     }
 
@@ -122,6 +123,8 @@ public:
     }
     bool drumAccentStep(int machine, int step) const { return (pat_[machine & 1][selPat_[2 + (machine & 1)].load()].accent.load() >> step) & 1; }
     void setDrumParam(int machine, int voice, int id, float v) { if (machine == 0) d808_.setParam(voice, id, v); else d909_.setParam(voice, id, v); }
+    void setFlam(float v) { d909_.setFlam(v); }
+    float flam() const { return d909_.flam(); }
     void setDrumAlt(int voice, bool on) { d808_.setAlt(voice, on); }
     bool drumAlt(int voice) const { return d808_.alt(voice); }
     float drumParam(int machine, int voice, int id) const { return machine == 0 ? d808_.param(voice, id) : d909_.param(voice, id); }
@@ -177,6 +180,7 @@ public:
     int songBar() const { return songBar_.load(); }
 
     int currentStep() const { return curStep_.load(); }                   // Taktschritt 0..15
+    float channelLevel(int ch) const { return chMeter_[ch & 3].load(std::memory_order_relaxed); }
     int currentStep(int rack) const { return curRack_[rack & 3].load(); }  // Schritt im Rack (mit eigener Laenge)
     Synth303& bass(int i) { return bass_[i & 1]; }
     EffectsRack& fx() { return fx_; }
@@ -241,6 +245,11 @@ public:
             c[CH_BASS_B] = bass_[1].process();
             c[CH_808] = d808_.process();
             c[CH_909] = d909_.process();
+            for (int k = 0; k < CH_COUNT; ++k) {
+                const float a = std::fabs(c[k]) * gain_[k].load(std::memory_order_relaxed);
+                chPk_[k] = std::max(a, chPk_[k] * 0.9997f);
+                chMeter_[k].store(chPk_[k], std::memory_order_relaxed);
+            }
             bool anySolo = false;
             for (int k = 0; k < CH_COUNT; ++k) anySolo = anySolo || solo_[k].load(std::memory_order_relaxed);
             float l = 0.f, r = 0.f, dlyL = 0.f, dlyR = 0.f;
@@ -342,9 +351,11 @@ public:
         for (auto& s : bass_) for (int i = 0; i < P303_COUNT; ++i) s.setParam(i, b303[i]);
         for (int v = 0; v < D_COUNT; ++v) {
             d808_.setParam(v, DP_LEVEL, 0.8f); d808_.setParam(v, DP_TUNE, 0.5f); d808_.setParam(v, DP_DECAY, 0.5f); d808_.setParam(v, DP_SNAPPY, 0.5f); d808_.setAlt(v, false);
-            d909_.setParam(v, DP_LEVEL, 0.8f); d909_.setParam(v, DP_TUNE, 0.5f); d909_.setParam(v, DP_DECAY, 0.5f);
+            d909_.setParam(v, DP_LEVEL, 0.8f); d909_.setParam(v, DP_TUNE, 0.5f); d909_.setParam(v, DP_DECAY, 0.5f); d909_.setParam(v, DP_SNAPPY, 0.5f); d909_.setParam(v, DP_ATT, 0.5f); d909_.setParam(v, DP_TONE, 0.5f);
+            d808_.setParam(v, DP_ATT, 0.5f); d808_.setParam(v, DP_TONE, 0.5f);
         }
         fx_.resetParams();
+        d909_.setFlam(0.f);
         bpm_.store(124.f); shuffle_.store(0.f); accentLevel_.store(1.f);
         songMode_.store(false); loopOn_.store(false); loopStart_.store(0); loopLen_.store(1); songLen_.store(4);
         setBar(0);
@@ -439,6 +450,7 @@ private:
     std::atomic<int> selPat_[RACK_COUNT], playPat_[RACK_COUNT], stepLen_[RACK_COUNT], curRack_[RACK_COUNT];
     std::atomic<bool> mute_[RACK_COUNT], solo_[RACK_COUNT], pcfSend_[RACK_COUNT], distSend_[RACK_COUNT], compSend_[RACK_COUNT];
     std::atomic<float> delaySend_[RACK_COUNT], gain_[RACK_COUNT], pan_[RACK_COUNT], panL_[RACK_COUNT], panR_[RACK_COUNT];
+    std::atomic<float> chMeter_[CH_COUNT];
     std::atomic<float> bpm_{124.f}, shuffle_{0.f}, accentLevel_{1.f};
     std::atomic<bool> startReq_{false}, stopReq_{false}, playing_{false};
     std::atomic<bool> songMode_{false}, loopOn_{false};
@@ -451,6 +463,7 @@ private:
     int64_t pos_ = 0, tick_ = 0;
     int bar_ = 0;
     double nextAt_ = 0.0;
+    float chPk_[CH_COUNT] = {};
     int64_t gateOffAt_[2] = {-1, -1};
     int64_t previewOff_[2] = {0, 0};
     bool slidePending_[2] = {false, false};

@@ -8,7 +8,7 @@
 namespace rh {
 
 enum Drum808Voice { D_BD = 0, D_SD, D_LT, D_MT, D_HT, D_RS, D_CP, D_CB, D_CY, D_OH, D_CH, D_COUNT };
-enum DrumParam { DP_LEVEL = 0, DP_TUNE, DP_DECAY, DP_SNAPPY, DP_COUNT };  // SNAPPY: nur Snare (Rauschanteil)
+enum DrumParam { DP_LEVEL = 0, DP_TUNE, DP_DECAY, DP_SNAPPY, DP_ATT, DP_TONE, DP_COUNT };  // SNAPPY: Snare-Rauschen; ATT: Bassdrum-Klick, TONE: Snare-Koerper (909)
 
 class Drum808 {
 public:

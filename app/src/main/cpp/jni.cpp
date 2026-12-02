@@ -374,4 +374,17 @@ JNIEXPORT jboolean JNICALL FN(getDrumAlt)(JNIEnv*, jobject, jint voice) {
     return e ? e->drumAlt(voice) : false;
 }
 
+JNIEXPORT void JNICALL FN(setFlam)(JNIEnv*, jobject, jfloat v) {
+    if (auto* e = g.engine()) e->setFlam(v);
+}
+JNIEXPORT jfloat JNICALL FN(getFlam)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->flam() : 0.f;
+}
+
+JNIEXPORT jfloat JNICALL FN(channelLevel)(JNIEnv*, jobject, jint ch) {
+    auto* e = g.engine();
+    return e ? e->channelLevel(ch) : 0.f;
+}
+
 }  // extern "C"

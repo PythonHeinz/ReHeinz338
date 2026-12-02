@@ -27,6 +27,7 @@ class Studio {
     var rev by mutableIntStateOf(0)
     var step by mutableIntStateOf(-1)
     val rackStep = mutableStateListOf(-1, -1, -1, -1)
+    val chLevel = mutableStateListOf(0f, 0f, 0f, 0f)
     var playing by mutableStateOf(false)
     var bpm by mutableFloatStateOf(124f)
     var shuffle by mutableFloatStateOf(0f)
@@ -82,9 +83,6 @@ fun PatternColumn(st: Studio, rack: Int, portrait: Boolean, modifier: Modifier) 
                 Label(HW.T.rackNames[rack], z.label, HW.S.labelBig)
             }
             Silk(z)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (b in 0 until 4) Btn("ABCD"[b].toString(), bank == b, z, Modifier.weight(1f), h = d.keyH, glow = HW.C.backlightBankCore to HW.C.backlightBankEdge, glowText = HW.C.selection) { Native.selectPattern(rack, b * 8 + sel % 8); st.bump() }
-            }
             for (rowIdx in 0 until 2) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (k in 0 until 4) {
@@ -96,6 +94,9 @@ fun PatternColumn(st: Studio, rack: Int, portrait: Boolean, modifier: Modifier) 
                         }
                     }
                 }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (b in 0 until 4) Btn("ABCD"[b].toString(), bank == b, z, Modifier.weight(1f), h = d.keyH, glow = HW.C.backlightBankCore to HW.C.backlightBankEdge, glowText = HW.C.selection) { Native.selectPattern(rack, b * 8 + sel % 8); st.bump() }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 Btn(HW.T.clr, false, z, Modifier.weight(1f), h = d.keyH) { Native.clearPattern(rack); st.bump() }
@@ -124,7 +125,7 @@ fun MixStrip(st: Studio, ch: Int, portrait: Boolean, modifier: Modifier) {
     val dist = Native.getDistSend(ch)
     val comp = Native.getCompSend(ch)
     Column(modifier.zoneBg(z), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        TitleBar(HW.T.mix, HW.C.mixTitle)
+        TitleBar(HW.T.mix, HW.C.mixTitle, trailing = { LevelChain(st.chLevel[ch]) })
         Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Fader(HW.T.mix, Native.getGain(ch), 0.8f, z, Modifier.height(d.fader)) { Native.setGain(ch, it) }
@@ -156,7 +157,7 @@ fun MixStrip(st: Studio, ch: Int, portrait: Boolean, modifier: Modifier) {
 /** Rack als durchgehende Frontplatte: PATTERN | Inhalt | MIX (Querformat) bzw. PATTERN und MIX oben, Inhalt darunter (Hochformat).
  *  Trennung nur ueber feine Linien, vier Schrauben in den Ecken. */
 @Composable
-private fun RackFrame(st: Studio, rack: Int, portrait: Boolean, zone: Zone, name: String, nameColor: Color, content: @Composable ColumnScope.() -> Unit) {
+fun RackFrame(st: Studio, rack: Int, portrait: Boolean, zone: Zone, name: String, nameColor: Color, content: @Composable ColumnScope.() -> Unit) {
     val body: @Composable (Modifier) -> Unit = { m ->
         Column(m.zoneBg(zone), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             TitleBar(name, nameColor)
@@ -187,7 +188,7 @@ private fun RackFrame(st: Studio, rack: Int, portrait: Boolean, zone: Zone, name
 
 /** 16 Schritt-Taster. padH == null: Zeilen teilen sich die Hoehe (nur in einer Column mit Hoehe nutzbar). */
 @Composable
-private fun StepGrid(rows: Int, padH: Dp?, modifier: Modifier = Modifier, cell: @Composable RowScope.(Int) -> Unit) {
+fun StepGrid(rows: Int, padH: Dp?, modifier: Modifier = Modifier, cell: @Composable RowScope.(Int) -> Unit) {
     val per = 16 / rows
     Column(modifier.well().padding(2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         for (r in 0 until rows) {
@@ -254,90 +255,11 @@ fun BassKnobs(b: Int, knob: Dp, z: Zone) {
             Label(HW.T.waveform, z.label)
         }
         for (i in 0 until 6) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            Knob(HW.T.bassKnobs[i], Native.getBassParam(b, ids[i]), defs[i], knob, z) { Native.setBassParam(b, ids[i], it) }
+            Knob(HW.T.bassKnobs[i], Native.getBassParam(b, ids[i]), defs[i], knob, z, labelSize = if (i == 3) 6.8f else HW.G.silkscreenTextSize) { Native.setBassParam(b, ids[i], it) }
         }
     }
 }
 
-/** Spalten des Potifelds: Kuerzel und Stimme (-1 = AC, Akzent-Pegel). DRUM 1: AC + 11 Stimmen; DRUM 2: AC + 10 Stimmen (CC = Becken). */
-private fun drumCols(machine: Int): List<Pair<String, Int>> =
-    if (machine == 0) HW.T.drum1Cols.mapIndexed { i, n -> n to i - 1 }
-    else HW.T.drum2Cols.zip(listOf(-1, 0, 1, 2, 3, 4, 5, 6, 10, 9, 8))
-
-/**
- * Potifeld der Drums: Kopfzeile (Spaltenname, antippen = Spur waehlen und anhoeren), LEVEL, TUNE, DECAY.
- * AC regelt die Lautstaerke akzentuierter Schritte. scroll = feste Spaltenbreite, seitlich verschiebbar (Hochformat).
- */
-@Composable
-fun DrumKnobField(machine: Int, sel: Int, onSel: (Int) -> Unit, z: Zone, scroll: Boolean, modifier: Modifier = Modifier) {
-    val cols = drumCols(machine)
-    val kd = (if (machine == 0) HW.G.drum1MiniKnobDp else HW.G.drum2MiniKnobDp).dp
-    val rowH = kd + 6.dp
-    val lvl = if (machine == 0) KnobStyle.RED else z.knob
-    val tun = if (machine == 0) KnobStyle.WHITE else z.knob
-    val mod = if (scroll) modifier.horizontalScroll(rememberScrollState()) else modifier
-    Row(mod, horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-        Column(Modifier.width(34.dp), horizontalAlignment = Alignment.End) {
-            Spacer(Modifier.height(20.dp))
-            for (t in listOf(HW.T.level, HW.T.tune, HW.T.decay)) Box(Modifier.height(rowH), contentAlignment = Alignment.CenterEnd) { Label(t, z.label, 7f) }
-        }
-        for ((i, col) in cols.withIndex()) {
-            val v = col.second
-            val cm = if (scroll) Modifier.width(38.dp) else Modifier.weight(1f)
-            Column(cm, horizontalAlignment = Alignment.CenterHorizontally) {
-                val shape = RoundedCornerShape(2.dp)
-                val hm = Modifier.padding(horizontal = 2.dp, vertical = 1.dp).fillMaxWidth().height(18.dp)
-                    .background(if (machine == 0) HW.C.drum1LabelBadgeBg else HW.C.drum2Head, shape)
-                    .border(if (sel == i) 1.5.dp else 0.dp, if (sel == i) HW.C.ledAmber else Color.Transparent, shape)
-                    .clickable { onSel(i); if (v >= 0) Native.previewDrum(machine, v) }
-                Box(hm, contentAlignment = Alignment.Center) {
-                    Text(col.first, color = if (machine == 0) HW.C.drum1LabelBadgeText else HW.C.titleText, fontSize = (7.5f * HW.G.fontScale).sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                }
-                key(i) {
-                    if (v < 0) Knob("", Native.getAccentLevel(), 1f, kd, z, lvl) { Native.setAccentLevel(it) }
-                    else Knob("", Native.getDrumParam(machine, v, 0), 0.8f, kd, z, lvl) { Native.setDrumParam(machine, v, 0, it) }
-                    if (v < 0) { Spacer(Modifier.height(rowH)); Spacer(Modifier.height(rowH)) }
-                    else {
-                        Knob("", Native.getDrumParam(machine, v, 1), 0.5f, kd, z, tun) { Native.setDrumParam(machine, v, 1, it) }
-                        Knob("", Native.getDrumParam(machine, v, 2), 0.5f, kd, z, tun) { Native.setDrumParam(machine, v, 2, it) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
-    st.track()
-    val rack = 2 + machine
-    val z = if (machine == 0) HW.Drum1 else HW.Drum2
-    var sel by remember { mutableIntStateOf(1) }
-    val cols = drumCols(machine)
-    val voice = cols[sel.coerceIn(0, cols.size - 1)].second
-    val cursor = st.rackStep[rack]
-    RackFrame(st, rack, portrait, z, HW.T.rackNames[rack], if (machine == 0) HW.C.steelFrame else HW.C.drum2Head) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { DrumKnobField(machine, sel, { sel = it }, z, portrait, Modifier.fillMaxWidth()) }
-            if (machine == 0) RotarySelector(HW.T.drum1Cols, sel, z) { sel = it; val v = it - 1; if (v >= 0) Native.previewDrum(0, v) }
-        }
-        Label(if (voice < 0) HW.T.acc else HW.T.drumLongNames[voice], z.label, HW.S.labelBig)
-        if (machine == 1) Spacer(Modifier.weight(1f))
-        StepGrid(1, if (machine == 1) (if (portrait) 40.dp else 36.dp) else null, if (machine == 0) Modifier.weight(1f) else Modifier) { s ->
-            val on = if (voice < 0) Native.getDrumAccent(machine, s) else Native.getDrumStep(machine, voice, s)
-            val toggle = {
-                if (voice < 0) Native.setDrumAccent(machine, s, !on) else Native.setDrumStep(machine, voice, s, !on)
-                st.bump()
-            }
-            if (machine == 0) {
-                val g = HW.C.d1Group[s / 4]
-                Pad(on, cursor == s, false, "", HW.C.d1PadOff, lerp(g, Color.White, 0.25f), Modifier.weight(1f).fillMaxHeight(), HW.C.padLed) { toggle() }
-            } else {
-                Pad(on, cursor == s, false, "", HW.C.d2Pad, HW.C.d2PadOn, Modifier.weight(1f).fillMaxHeight(), HW.C.d2PadLed, ledBar = true) { toggle() }
-            }
-        }
-    }
-}
 
 @Composable
 fun RackRail(st: Studio, modifier: Modifier) {
@@ -372,9 +294,9 @@ fun RackRail(st: Studio, modifier: Modifier) {
 
 /** Gemeinsame Kopfzeile aller FX-Blocks: Titelbalken (mit LED), optional Ein/Aus. */
 @Composable
-private fun FxPanel(title: String, color: Color, powerId: Int?, content: @Composable ColumnScope.() -> Unit) {
+private fun FxPanel(title: String, color: Color, powerId: Int?, rev: Int = 0, content: @Composable ColumnScope.() -> Unit) {
     val z = HW.Fx
-    var on by remember { mutableStateOf(powerId == null || Native.getFx(powerId) > 0.5f) }
+    var on by remember(rev) { mutableStateOf(powerId == null || Native.getFx(powerId) > 0.5f) }
     Column(Modifier.fillMaxWidth().zoneBg(z), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         TitleBar(title, color, led = if (powerId == null) null else on)
         Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -386,16 +308,16 @@ private fun FxPanel(title: String, color: Color, powerId: Int?, content: @Compos
 
 @Composable
 fun FxMaster(st: Studio, d: Dim) {
+    st.track()
     val z = HW.Fx
     FxPanel(HW.T.master, HW.C.masterTitle, null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             Meter(st.meterL, st.meterR, Modifier.width(30.dp).height(d.knob + 10.dp))
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Led(maxOf(st.meterL, st.meterR) > 0.98f, HW.C.ledRed)
-                Label(HW.T.clip, z.label)
-            }
+            StereoLedChain(st.meterL, st.meterR, z)
             Knob(HW.T.vol, Native.getFx(Fx.MASTER), 0.85f, d.knob, z) { Native.setFx(Fx.MASTER, it) }
         }
+        val cOn = Native.getFx(Fx.COMP_ON) > 0.5f
+        Btn(HW.T.comp, cOn, z, Modifier.width(64.dp), HW.C.ledGreen, 22.dp) { Native.setFx(Fx.COMP_ON, if (cOn) 0f else 1f); st.bump() }
     }
 }
 
@@ -461,9 +383,10 @@ fun FxDist(d: Dim) {
 @Composable
 fun FxComp(st: Studio, d: Dim) {
     val z = HW.Fx
-    FxPanel(HW.T.comp, HW.C.fxTitle, Fx.COMP_ON) {
+    FxPanel(HW.T.comp, HW.C.fxTitle, Fx.COMP_ON, st.rev) {
         Label(HW.T.grLabel, z.label)
         GrChain(st.gr, Modifier.fillMaxWidth().height(12.dp))
+        GrScale(z)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Knob(HW.T.ratio, Native.getFx(Fx.COMP_RATIO), 0.35f, d.knob, z) { Native.setFx(Fx.COMP_RATIO, it) }
             Knob(HW.T.thres, Native.getFx(Fx.COMP_THR), 0.55f, d.knob, z) { Native.setFx(Fx.COMP_THR, it) }
