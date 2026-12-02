@@ -12,7 +12,8 @@ Datei oeffnen, einmalig "Unbekannte Apps installieren" erlauben. Gebaut wird die
 - `engine/` C++20-DSP (Header-only): `engine.h` Taktgeber+Mixer, `synth303.h`, `drum808.h`, `dsp.h`
 - `app/src/main/cpp/` JNI + Oboe-Audioausgabe
 - `app/src/main/java/` Kotlin/Compose-Oberflaeche
-- `tests/engine_test.cpp` Host-Tests (Timing, Klang endlich/nicht stumm, Shuffle, Stopp)
+- `tests/engine_test.cpp` Host-Tests (Timing, Klang endlich/nicht stumm, Shuffle, Stopp, Projekt-Init/Demo)
+- SET-Dialog: Projekte als JSON in Music/ReHeinz338/Songs (Ausweichordner Documents/ReHeinz338/Songs)
 
 ## Etappen
 1. Projekt, Engine, 303 x2 + 808, Testoberflaeche (fertig)
