@@ -122,12 +122,12 @@ fun WoodCheek(width: Dp) {
 
 @Composable
 fun Label(text: String, color: Color, size: Float = HW.G.silkscreenTextSize, modifier: Modifier = Modifier) {
-    Text(text, color = color, fontSize = (size * HW.G.fontScale).sp, letterSpacing = HW.G.silkLetterSpacing.sp, textAlign = TextAlign.Center, maxLines = 1, modifier = modifier)
+    Text(text, color = color, fontSize = (size * HW.G.fontScale).sp, letterSpacing = HW.G.silkLetterSpacing.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = modifier)
 }
 
 /** Titelbalken (PATTERN, MIX, PCF ...) mit optionaler Status-LED rechts. */
 @Composable
-fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boolean? = null, inset: Dp = 4.dp) {
+fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boolean? = null, inset: Dp = HW.G.titleInsetDp.dp) {
     Row(
         modifier.fillMaxWidth().height(HW.S.titleBar).background(color).padding(start = inset, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -247,29 +247,30 @@ fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, on
                 .border(HW.G.bevelWidthDp.dp, if (on) HW.C.bevelShadow else HW.C.bevelLight, keyShape),
             contentAlignment = Alignment.Center
         ) {
-            Text(text, color = if (fill && on) HW.C.titleText else zone.keyText, fontSize = (HW.S.key * HW.G.fontScale).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 3.dp))
-            if (!fill) Box(Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 2.dp)) { LedDot(on, onColor) }
+            Text(text, color = if (fill && on) HW.C.titleText else zone.keyText, fontSize = (HW.S.key * HW.G.fontScale).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 1.dp))
+            if (!fill) Box(Modifier.align(if (h.isSpecified && h >= 26.dp) Alignment.TopCenter else Alignment.TopEnd).padding(top = 1.5.dp, end = if (h.isSpecified && h >= 26.dp) 0.dp else 2.dp)) { LedDot(on, onColor) }
         }
     }
 }
 
-/** Gummi-Schritttaster. 'offColor'/'onColor' kommen aus dem Theme der aufrufenden Zone. */
+/** Gummi-Schritttaster mit optionaler LED. 'offColor'/'onColor' kommen aus dem Theme der aufrufenden Zone. */
 @Composable
-fun Pad(on: Boolean, playhead: Boolean, selected: Boolean, label: String, offColor: Color, onColor: Color, modifier: Modifier, led: Boolean = false, onClick: () -> Unit) {
+fun Pad(on: Boolean, playhead: Boolean, selected: Boolean, label: String, offColor: Color, onColor: Color, modifier: Modifier, ledColor: Color? = null, onClick: () -> Unit) {
     val color = when {
         on && playhead -> HW.C.bassPadPlay
         on -> onColor
+        playhead -> lerp(offColor, Color.White, HW.C.padPlayLift)
         else -> offColor
     }
     val shape = RoundedCornerShape(3.dp)
     Box(
         modifier.background(color, shape)
-            .border(if (selected) 2.dp else 1.dp, if (selected) HW.C.selection else HW.C.keyBorder, shape)
+            .border(if (selected) 2.dp else HW.G.bevelWidthDp.dp, if (selected) HW.C.selection else if (on) HW.C.bevelLight else HW.C.bevelShadow, shape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        if (label.isNotEmpty()) Text(label, color = HW.C.selection, fontSize = HW.S.note.sp, maxLines = 1)
-        if (led) Box(Modifier.align(Alignment.TopCenter).padding(top = 2.dp)) { Led(on || playhead, if (playhead) HW.C.ledAmber else HW.C.d2PadLed, 5.dp) }
+        if (label.isNotEmpty()) Text(label, color = HW.C.selection, fontSize = (HW.S.note * HW.G.fontScale).sp, maxLines = 1, softWrap = false)
+        if (ledColor != null) Box(Modifier.align(Alignment.TopCenter).padding(top = 3.dp)) { Led(on || playhead, if (on) ledColor else HW.C.ledAmber, 6.dp) }
     }
 }
 

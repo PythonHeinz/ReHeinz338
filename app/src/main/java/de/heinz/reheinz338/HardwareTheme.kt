@@ -71,6 +71,9 @@ object HW {
         // Step-Taster Drum 2
         val d2Pad = Color(0xFFC2BCB0)
         val d2PadLed = Color(0xFFD83228)
+        val d2PadOn = Color(0xFFFFB347)
+        val padLed = Color(0xFFFFF4D0)
+        val padPlayLift = 0.28f
         // Bass-Schritttaster
         val bassPadOff = Color(0xFF9EA4AB)
         val bassPadOn = Color(0xFFFFB020)
@@ -106,7 +109,7 @@ object HW {
         val shaft = Color(0xFF14161A)
         val wellFill = Color(0xFF1A1C20)
         val grainLight = Color(0x0EFFFFFF)
-        val grainDark = Color(0x0E000000)
+        val grainDark = Color(0x2A000000)
         val screwTop = Color(0xFFB8BDC3)
         val screwBottom = Color(0xFF6A7078)
         val screwSlot = Color(0xFF22262A)
@@ -168,7 +171,7 @@ object HW {
         const val setBar = "SET"
         const val songLen = "SONG"
         const val update = "UPD"
-        const val songMenu = "SONG/LOOP"
+        const val songMenu = "SONG ▾"
         const val wall = "WAND"
         const val focus = "FOKUS"
         const val close = "×"
@@ -235,6 +238,7 @@ object HW {
         const val wallMixDp = 100f          // Breite des MIX-Streifens in der Wand
         const val wallFxDp = 150f           // Breite des FX-Blocks in der Wand
         const val wallKnobDp = 20f          // Mini-Regler in der Wand
+        const val titleInsetDp = 14f        // Einzug der Titelbalken (Schrauben)
         const val railWidthDp = 84f         // Rack-Leiste im FOKUS Querformat
         const val silkscreenTextSize = 8.5f // Siebdruck-Beschriftung (sp)
         const val silkLetterSpacing = 0.5f  // Sperrung der Beschriftung (sp)

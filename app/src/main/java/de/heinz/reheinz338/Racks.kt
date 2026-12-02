@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -47,6 +48,10 @@ class Dim(val knob: Dp, val keyH: Dp, val seg: Dp, val pad: Dp, val whites: Int,
 fun dimFor(portrait: Boolean) =
     if (portrait) Dim(HW.S.knobPortrait, HW.S.keyHeightPortrait, HW.S.ledSegBig, HW.S.padPortrait, 15, 110.dp, 70.dp)
     else Dim(HW.S.knobLandscape, HW.S.keyHeight, HW.S.ledSeg, HW.S.padLandscape, 15, 84.dp, 44.dp)
+
+fun fxDim(portrait: Boolean) =
+    if (portrait) Dim(40.dp, HW.S.keyHeightPortrait, HW.S.ledSegBig, HW.S.padPortrait, 15, 78.dp, 52.dp)
+    else Dim(28.dp, HW.S.keyHeight, HW.S.ledSeg, HW.S.padLandscape, 15, 56.dp, 40.dp)
 
 fun zoomDim(knobScale: Float = 1f) =
     Dim((HW.G.zoomKnobDp * HW.G.zoomPanelScale * knobScale).dp, 28.dp, 24.dp, 30.dp, 15, 64.dp, 56.dp)
@@ -235,13 +240,15 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
 fun BassKnobs(b: Int, knob: Dp, z: Zone) {
     val ids = intArrayOf(6, 0, 1, 2, 3, 4)
     val defs = floatArrayOf(0.5f, 0.35f, 0.6f, 0.6f, 0.4f, 0.7f)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         var sq by remember { mutableStateOf(Native.getBassParam(b, 5) > 0.5f) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Btn(if (sq) HW.T.square else HW.T.saw, sq, z, Modifier.width(48.dp), HW.C.ledAmber, HW.S.keyHeight) { sq = !sq; Native.setBassParam(b, 5, if (sq) 1f else 0f) }
             Label(HW.T.waveform, z.label)
         }
-        for (i in 0 until 6) Knob(HW.T.bassKnobs[i], Native.getBassParam(b, ids[i]), defs[i], knob, z) { Native.setBassParam(b, ids[i], it) }
+        for (i in 0 until 6) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            Knob(HW.T.bassKnobs[i], Native.getBassParam(b, ids[i]), defs[i], knob, z) { Native.setBassParam(b, ids[i], it) }
+        }
     }
 }
 
@@ -265,9 +272,9 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
             val toggle = { Native.setDrumStep(machine, voice, s, !on); st.bump() }
             if (machine == 0) {
                 val g = HW.C.d1Group[s / 4]
-                Pad(on, cursor == s, false, "", g.copy(alpha = 0.35f), g, Modifier.weight(1f).fillMaxHeight()) { toggle() }
+                Pad(on, cursor == s, false, "", g.copy(alpha = 0.22f), lerp(g, Color.White, 0.25f), Modifier.weight(1f).fillMaxHeight(), HW.C.padLed) { toggle() }
             } else {
-                Pad(on, cursor == s, false, "", HW.C.d2Pad, HW.C.d2Pad, Modifier.weight(1f).fillMaxHeight(), led = true) { toggle() }
+                Pad(on, cursor == s, false, "", HW.C.d2Pad, HW.C.d2PadOn, Modifier.weight(1f).fillMaxHeight(), HW.C.d2PadLed) { toggle() }
             }
         }
         Silk(z)
@@ -427,8 +434,8 @@ fun FxComp(st: Studio, d: Dim) {
 /** Effektturm einspaltig (Hochformat). */
 @Composable
 fun FxTower(st: Studio, portrait: Boolean) {
-    val d = dimFor(portrait)
-    Column(Modifier.fillMaxWidth().background(HW.C.steelFrame), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val d = fxDim(portrait)
+    Column(Modifier.fillMaxWidth().background(HW.C.steelFrame).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         FxMaster(st, d); FxPcf(d); FxDelay(d); FxDist(d); FxComp(st, d)
     }
 }
@@ -437,10 +444,10 @@ fun FxTower(st: Studio, portrait: Boolean) {
 @Composable
 fun FxColumns(st: Studio, d: Dim, modifier: Modifier) {
     Row(modifier.background(HW.C.steelFrame), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             FxMaster(st, d); FxPcf(d)
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             FxDelay(d); FxDist(d); FxComp(st, d)
         }
     }

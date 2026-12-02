@@ -116,7 +116,7 @@ private fun LandscapeStudio(st: Studio, onToggleWall: () -> Unit, onUpdate: () -
                             1 -> BassRack(st, 1, false)
                             2 -> DrumRack(st, 0, false)
                             3 -> DrumRack(st, 1, false)
-                            else -> FxColumns(st, dimFor(false), Modifier.fillMaxSize())
+                            else -> FxColumns(st, fxDim(false), Modifier.fillMaxSize())
                         }
                     }
                 }
@@ -164,11 +164,11 @@ private fun Stepper(label: String, text: String, z: Zone, onMinus: () -> Unit, o
 @Composable
 private fun RowScope.TBtns(st: Studio, z: Zone, h: Dp, wide: Boolean, onExport: () -> Unit) {
     fun m(w: Int) = if (wide) Modifier.weight(1f) else Modifier.width(w.dp)
-    Btn(HW.T.rew, false, z, m(38), h = h) { Native.setBar(0); st.bar = 0 }
-    Btn(HW.T.play, st.playing, z, m(48), HW.C.playGreen, h, fill = true) { st.playing = true; Native.setPlaying(true) }
-    Btn(HW.T.stop, false, z, m(44), h = h) { st.playing = false; Native.setPlaying(false) }
-    Btn(HW.T.ff, false, z, m(34), h = h) { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
-    Btn(HW.T.rec, false, z, m(40), HW.C.recRed, h) { onExport() }
+    Btn(HW.T.rew, false, z, m(44), h = h) { Native.setBar(0); st.bar = 0 }
+    Btn(HW.T.play, st.playing, z, m(54), HW.C.playGreen, h, fill = true) { st.playing = true; Native.setPlaying(true) }
+    Btn(HW.T.stop, false, z, m(52), h = h) { st.playing = false; Native.setPlaying(false) }
+    Btn(HW.T.ff, false, z, m(40), h = h) { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
+    Btn(HW.T.rec, false, z, m(46), HW.C.recRed, h) { onExport() }
 }
 
 /** Transportleiste. Querformat: eine Zeile; Hochformat: zwei Zeilen. SONG/LOOP klappt eine weitere Zeile auf. */
@@ -190,8 +190,8 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
             Label(HW.T.bar, z.label)
             SevenSeg("%03d".format(st.bar + 1), 20.dp)
         }
-        Btn(if (st.songMode) "SONG" else "PTRN", st.songMode, z, Modifier.width(44.dp), HW.C.ledAmber, h) { st.songMode = !st.songMode; Native.setSongMode(st.songMode) }
-        Btn(HW.T.songMenu, st.songOpen, z, Modifier.width(76.dp), HW.C.keyActive, h) { st.songOpen = !st.songOpen }
+        Btn(if (st.songMode) "SONG" else "PTRN", st.songMode, z, Modifier.width(54.dp), HW.C.ledAmber, h) { st.songMode = !st.songMode; Native.setSongMode(st.songMode) }
+        Btn(HW.T.songMenu, st.songOpen, z, Modifier.width(62.dp), HW.C.ledAmber, h) { st.songOpen = !st.songOpen }
     }
     Column(Modifier.fillMaxWidth().zoneBg(z).padding(horizontal = 4.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         if (portrait) {
@@ -207,7 +207,7 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
                 Spacer(Modifier.weight(1f))
                 Meter(st.meterL, st.meterR, Modifier.width(20.dp).height(30.dp))
                 Knob(HW.T.vol, Native.getFx(Fx.MASTER), 0.85f, knob, z) { Native.setFx(Fx.MASTER, it) }
-                Btn(HW.T.wall, st.wall, z, Modifier.width(48.dp), HW.C.keyActive, h) { onToggleWall() }
+                Btn(HW.T.wall, st.wall, z, Modifier.width(58.dp), HW.C.ledAmber, h) { onToggleWall() }
                 Btn(HW.T.update, false, z, Modifier.width(38.dp), h = h) { onUpdate() }
             }
         }
