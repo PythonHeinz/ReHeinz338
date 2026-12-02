@@ -1,7 +1,5 @@
 # THEME – Konstanten (HardwareTheme.kt)
 
-Stand: automatisch aus HardwareTheme.kt erzeugt.
-
 
 ## HW
 
@@ -49,6 +47,9 @@ Stand: automatisch aus HardwareTheme.kt erzeugt.
 | d2Pad | `Color(0xFFBFC3C8)` |  |
 | d2PadLed | `Color(0xFFD83228)` |  |
 | d2PadOn | `Color(0xFFFFB347)` |  |
+| d2KeyBed | `Color(0xFF26282C)` | vertieftes Tastenbett DRUM 2 |
+| d2KeyEdge | `Color(0xFFEFF1F3)` | helle Oberkante der Tastenkappe |
+| d2KeyShade | `Color(0xFF8E9399)` | Schattenfase unten |
 | padLed | `Color(0xFFFFF4D0)` |  |
 | padPlayLift | `0.45f` |  |
 | bassPadOff | `Color(0xFF9EA4AB)` |  |
@@ -106,8 +107,8 @@ Stand: automatisch aus HardwareTheme.kt erzeugt.
 | Bass | `Zone(Color(0xFFD8DCE0), Color(0xFFC4C9CE), Color(0xFF1B1D20), Color(0xFF3A3F45), KnobStyle.DARK,` |  |
 | Drum1 | `Zone(Color(0xFF26282C), Color(0xFF1E2024), Color(0xFFE6E2D6), Color(0xFFB8B2A2), KnobStyle.RED,` |  |
 | Drum2 | `Zone(Color(0xFFCFCAC0), Color(0xFFBDB8AE), Color(0xFF2A2724), Color(0xFF4A4640), KnobStyle.BLACK,` |  |
-| Mix | `Zone(Color(0xFF4A5864), Color(0xFF3F4C57), Color(0xFFE8EDF0), Color(0xFFC8D0D6), KnobStyle.SILVER,` |  |
-| Fx | `Zone(Color(0xFF4A5864), Color(0xFF3F4C57), Color(0xFFE8EDF0), Color(0xFFC8D0D6), KnobStyle.SILVER,` |  |
+| Mix | `Zone(Color(0xFF4A5864), Color(0xFF3F4C57), Color(0xFFE8EDF0), Color(0xFFC8D0D6), KnobStyle.DARK,` |  |
+| Fx | `Zone(Color(0xFF4A5864), Color(0xFF3F4C57), Color(0xFFE8EDF0), Color(0xFFC8D0D6), KnobStyle.DARK,` |  |
 
 ## T
 
@@ -124,8 +125,6 @@ Stand: automatisch aus HardwareTheme.kt erzeugt.
 | delay | `"DELAY"` |  |
 | dist | `"DIST"` |  |
 | comp | `"COMP"` |  |
-| rackNames | `listOf(bassA, bassB, drum1, drum2)` |  |
-| tabs | `listOf(bassA, bassB, drum1, drum2, "FX")` |  |
 | play | `"PLAY"` |  |
 | stop | `"STOP"` |  |
 | rew | `"REW"` |  |
@@ -148,7 +147,6 @@ Stand: automatisch aus HardwareTheme.kt erzeugt.
 | wall | `"WAND"` |  |
 | focus | `"FOKUS"` |  |
 | close | `"×"` |  |
-| bassKnobs | `listOf("TUNE", "CUTOFF", "RESO", "ENV MOD", "DECAY", "ACCENT")` |  |
 | waveform | `"WAVEFORM"` |  |
 | saw | `"SAW"` |  |
 | square | `"SQR"` |  |
@@ -161,10 +159,6 @@ Stand: automatisch aus HardwareTheme.kt erzeugt.
 | back | `"BACK"` |  |
 | step | `"STEP"` |  |
 | rest | `"REST"` |  |
-| drum1Cols | `listOf("AC", "BD", "SD", "LT", "MT", "HT", "RS", "CP", "CB", "CY", "OH", "CH")` |  |
-| drum2Cols | `listOf("AC", "BD", "SD", "LT", "MT", "HT", "RS", "CP", "CH", "OH", "CC")` |  |
-| drumNames | `listOf("BD", "SD", "LT", "MT", "HT", "RS", "CP", "CB", "CY", "OH", "CH")` |  |
-| drumLongNames | `listOf("BASS", "SNARE", "LO TOM", "MID TOM", "HI TOM", "RIM", "CLAP", "COWBELL", "CYMBAL", "OPEN HAT", "CLOSED HAT")` |  |
 | level | `"LEVEL"` |  |
 | tune | `"TUNE"` |  |
 | decay | `"DECAY"` |  |
@@ -176,7 +170,6 @@ Stand: automatisch aus HardwareTheme.kt erzeugt.
 | delaySend | `"DELAY"` |  |
 | mute | `"M"` |  |
 | solo | `"S"` |  |
-| pcfFaders | `listOf("FREQ", "Q", "AMT", "MIX")` |  |
 | bp | `"BP"` |  |
 | lp | `"LP"` |  |
 | on | `"ON"` |  |
@@ -245,3 +238,20 @@ Stand: automatisch aus HardwareTheme.kt erzeugt.
 | key | `9` | Tastertext |
 | keySmall | `8` |  |
 | note | `8` | Notenname auf Schritt-Taster |
+| knobPortrait | `46.dp` |  |
+| ledSeg | `22.dp` |  |
+| ledSegBig | `28.dp` |  |
+| keyHeight | `22.dp` |  |
+| keyHeightPortrait | `36.dp` |  |
+| padPortrait | `52.dp` |  |
+| pad2Landscape | `38.dp` |  |
+| pad2Portrait | `26.dp` |  |
+| numberStripHeight | `18.dp` | Ziffernleiste 1-16 |
+| pad1Height | `52.dp` |  |
+| titleBar | `14.dp` |  |
+| patternWidth | `104.dp` |  |
+| mixWidth | `100.dp` |  |
+| fxWidth | `200.dp` |  |
+| woodWidth | `10.dp` |  |
+| pianoLandscape | `46.dp` |  |
+| pianoPortrait | `70.dp` |  |
