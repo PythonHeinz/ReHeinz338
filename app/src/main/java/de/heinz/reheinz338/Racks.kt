@@ -77,7 +77,7 @@ fun PatternColumn(st: Studio, rack: Int, portrait: Boolean, modifier: Modifier) 
     val bank = sel / 8
     val len = Native.stepLen(rack)
     Column(modifier.zoneBg(z), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        TitleBar(HW.T.pattern, HW.C.patternTitle, led = st.playing, inset = 14.dp)
+        TitleBar(HW.T.pattern, HW.C.patternTitle, inset = 6.dp, leading = { PowerKey(!Native.getMute(rack)) { Native.setMute(rack, !Native.getMute(rack)); st.bump() } })
         Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             HRow(4.dp) {
                 SevenSeg("${"ABCD"[bank]}${sel % 8 + 1}", d.seg)
@@ -126,7 +126,7 @@ fun MixStrip(st: Studio, ch: Int, portrait: Boolean, modifier: Modifier) {
     val comp = Native.getCompSend(ch)
     Column(modifier.zoneBg(z), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         // Power-Taster = Kanal aktiv (leuchtet); Tippen schaltet den Kanal stumm
-        TitleBar(HW.T.mix, HW.C.mixTitle, trailing = { Level3(st.chLevel[ch]) }, leading = { PowerKey(!mute) { Native.setMute(ch, !mute); st.bump() } })
+        TitleBar(HW.T.mix, HW.C.mixTitle, trailing = { Level3(st.chLevel[ch]) }, leading = { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) { PowerKey(!mute) { Native.setMute(ch, !mute); st.bump() }; SoloKey(Native.getSolo(ch)) { Native.setSolo(ch, !Native.getSolo(ch)); st.bump() } } })
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 9.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 ScaleKnob(HW.T.pan, Native.getPan(ch), 0.5f, d.knob, z, "L", "R") { Native.setPan(ch, it) }
@@ -218,46 +218,75 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
             }
         }
     }
+    val side = 56.dp
+    val line = z.label.copy(alpha = 0.3f)
     RackFrame(st, b, portrait, z, HW.T.rackNames[b], HW.C.steelFrame, strip) {
-        BassKnobs(b, d.knob, z)
-        Silk(z)
-        HRow(3.dp) {
-            Label(HW.T.editStep, z.label)
-            SevenSeg("%02d".format(ed + 1), d.seg)
-            Btn(HW.T.back, false, z, Modifier.weight(1f), h = d.keyH) { sel = (ed + 15) % 16 }
-            Btn(HW.T.step, false, z, Modifier.weight(1f), h = d.keyH) { sel = (ed + 1) % 16 }
-            Btn(HW.T.rest, !cur.gate, z, Modifier.weight(1f), h = d.keyH) { put(cur.copy(gate = false)); next() }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Btn(HW.T.accent, cur.accent, z, Modifier.weight(1f), HW.C.ledRed, d.keyH) { put(cur.copy(accent = !cur.accent)) }
-            Btn(HW.T.slide, cur.slide, z, Modifier.weight(1f), HW.C.ledGreen, d.keyH) { put(cur.copy(slide = !cur.slide)) }
-            Btn(HW.T.down, oct < 0, z, Modifier.weight(1f), HW.C.ledAmber, d.keyH) { setOct(if (oct < 0) 0 else -1) }
-            Btn(HW.T.up, oct > 0, z, Modifier.weight(1f), HW.C.ledAmber, d.keyH) { setOct(if (oct > 0) 0 else 1) }
-            Btn(HW.T.clear, false, z, Modifier.weight(1f), h = d.keyH) {
-                Native.clearPattern(b); sel = 0; pend = 0; st.bump()
+        // Obere Leiste: drei Kaesten WAVEFORM | 6 Regler | EDIT STEP
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            BassWave(b, z)
+            Box(Modifier.width(1.dp).fillMaxHeight().background(line))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { BassKnobs(b, d.knob, z) }
+            Box(Modifier.width(1.dp).fillMaxHeight().background(line))
+            Column(Modifier.width(side), horizontalAlignment = Alignment.CenterHorizontally) {
+                Label(HW.T.editStep, z.label, 6.2f)
+                SevenSeg("%02d".format(ed + 1), d.seg)
             }
         }
         Silk(z)
-        Piano(base, 8, if (cur.gate) cur.note - 12 * octOf(cur.note) else -1, if (cur.accent) HW.C.ledRed else HW.C.ledAmber,
-            Modifier.fillMaxWidth().weight(1f).heightIn(min = 56.dp)) { n ->
-            put(cur.copy(gate = true, note = (n + 12 * pend).coerceIn(12, 96)))
-            Native.previewBass(b, (n + 12 * pend).coerceIn(12, 96))
-            next()
+        // Klaviaturrahmen: links CLEAR | Mitte Bedienfelder + Klaviatur | rechts BACK, STEP
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.width(side).fillMaxHeight().background(HW.C.chassisBg).padding(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Btn(HW.T.clear, false, z, Modifier.fillMaxWidth(), h = d.keyH) {
+                    Native.clearPattern(b); sel = 0; pend = 0; st.bump()
+                }
+            }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Spacer(Modifier.weight(1f))
+                    Column(Modifier.width(100.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) { Label("\u266A", z.label, 9f); Led(oct != 0, HW.C.ledAmber) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Btn(HW.T.down, oct < 0, z, Modifier.weight(1f), HW.C.ledAmber, d.keyH) { setOct(if (oct < 0) 0 else -1) }
+                            Btn(HW.T.up, oct > 0, z, Modifier.weight(1f), HW.C.ledAmber, d.keyH) { setOct(if (oct > 0) 0 else 1) }
+                        }
+                    }
+                    Column(Modifier.width(124.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Btn(HW.T.rest, !cur.gate, z, Modifier.fillMaxWidth(), HW.C.ledRed, d.keyH) { put(cur.copy(gate = false)); next() }
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Btn(HW.T.accent, cur.accent, z, Modifier.weight(1f), HW.C.ledRed, d.keyH) { put(cur.copy(accent = !cur.accent)) }
+                            Btn(HW.T.slide, cur.slide, z, Modifier.weight(1f), HW.C.ledGreen, d.keyH) { put(cur.copy(slide = !cur.slide)) }
+                        }
+                    }
+                }
+                Piano(base, 8, if (cur.gate) cur.note - 12 * octOf(cur.note) else -1, if (cur.accent) HW.C.ledRed else HW.C.ledAmber,
+                    Modifier.fillMaxWidth().weight(1f).heightIn(min = 56.dp)) { n ->
+                    put(cur.copy(gate = true, note = (n + 12 * pend).coerceIn(12, 96)))
+                    Native.previewBass(b, (n + 12 * pend).coerceIn(12, 96))
+                    next()
+                }
+            }
+            Column(Modifier.width(side).fillMaxHeight().background(HW.C.chassisBg).padding(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Btn(HW.T.back, false, z, Modifier.fillMaxWidth(), h = d.keyH) { sel = (ed + 15) % 16 }
+                Btn(HW.T.step, false, z, Modifier.fillMaxWidth(), h = d.keyH) { sel = (ed + 1) % 16 }
+            }
         }
     }
 }
 
-/** Waveform-Schalter und sechs Regler eines 303-Racks (IDs der Engine: 0 CUTOFF, 1 RESO, 2 ENV MOD, 3 DECAY, 4 ACCENT, 5 WAVE, 6 TUNE). */
+@Composable
+fun BassWave(b: Int, z: Zone) {
+    var sq by remember { mutableStateOf(Native.getBassParam(b, 5) > 0.5f) }
+    Column(Modifier.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        SlideSwitch(sq, z, leftIcon = { WaveIcon(false, z.label) }, rightIcon = { WaveIcon(true, z.label) }) { sq = !sq; Native.setBassParam(b, 5, if (sq) 1f else 0f) }
+        Label(HW.T.waveform, z.label)
+    }
+}
+
 @Composable
 fun BassKnobs(b: Int, knob: Dp, z: Zone) {
     val ids = intArrayOf(6, 0, 1, 2, 3, 4)
     val defs = floatArrayOf(0.5f, 0.35f, 0.6f, 0.6f, 0.4f, 0.7f)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        var sq by remember { mutableStateOf(Native.getBassParam(b, 5) > 0.5f) }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            SlideSwitch(sq, z, leftIcon = { WaveIcon(false, z.label) }, rightIcon = { WaveIcon(true, z.label) }) { sq = !sq; Native.setBassParam(b, 5, if (sq) 1f else 0f) }
-            Label(HW.T.waveform, z.label)
-        }
         for (i in 0 until 6) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             Knob(HW.T.bassKnobs[i], Native.getBassParam(b, ids[i]), defs[i], knob, z, labelSize = if (i == 3) 6.8f else HW.G.silkscreenTextSize) { Native.setBassParam(b, ids[i], it) }
         }

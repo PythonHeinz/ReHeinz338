@@ -171,14 +171,14 @@ private fun Stepper(label: String, text: String, z: Zone, onMinus: () -> Unit, o
 @Composable
 private fun RowScope.TBtns(st: Studio, z: Zone, h: Dp, wide: Boolean, onExport: () -> Unit) {
     fun m(w: Int) = if (wide) Modifier.weight(1f) else Modifier.width(w.dp)
-    Btn(HW.T.rew, false, z, m(44), h = h) { Native.setBar(0); st.bar = 0 }
-    Btn(HW.T.play, st.playing, z, m(54), HW.C.playGreen, h, fill = true) { st.playing = true; Native.setPlaying(true) }
-    Btn(HW.T.stop, false, z, m(52), h = h) { st.playing = false; Native.setPlaying(false) }
-    Btn(HW.T.ff, false, z, m(40), h = h) { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
-    Btn(HW.T.rec, false, z, m(46), HW.C.recRed, h) { onExport() }
+    TransportKey(TKind.REW, z, m(36), h) { Native.setBar(0); st.bar = 0 }
+    TransportKey(TKind.PLAY, z, m(48), h) { st.playing = true; Native.setPlaying(true) }
+    TransportKey(TKind.STOP, z, m(36), h) { st.playing = false; Native.setPlaying(false) }
+    TransportKey(TKind.FF, z, m(36), h) { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
+    TransportKey(TKind.REC, z, m(36), h) { onExport() }
 }
 
-/** Transportleiste. Querformat: eine Zeile; Hochformat: zwei Zeilen. SONG/LOOP klappt eine weitere Zeile auf. */
+/** Transportleiste. Reihenfolge: SHUFFLE, TEMPO, PATTERN/SONG-Kippschalter, Transporttasten, BAR, LOOP, START. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, onUpdate: () -> Unit, onExport: () -> Unit) {
@@ -186,40 +186,49 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
     val h = if (portrait) 34.dp else 28.dp
     val knob = if (portrait) 28.dp else 26.dp
     fun applyLoop() { Native.setLoop(st.loopOn, st.loopStart, st.loopLen) }
-    val mid: @Composable RowScope.() -> Unit = {
+    val secA: @Composable RowScope.() -> Unit = {
+        HFader(HW.T.shuffle, st.shuffle, 0f, z) { st.shuffle = it; Native.setShuffle(it) }
         Btn("-", false, z, Modifier.width(22.dp), h = 26.dp) { st.bpm = (st.bpm - 1f).coerceAtLeast(60f); Native.setBpm(st.bpm) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Label(HW.T.tempo, z.label)
             SevenSeg("%03d".format(st.bpm.toInt()), 20.dp)
         }
         Btn("+", false, z, Modifier.width(22.dp), h = 26.dp) { st.bpm = (st.bpm + 1f).coerceAtMost(180f); Native.setBpm(st.bpm) }
-        Knob("", (st.bpm - 60f) / 120f, 0.53f, knob, z) { st.bpm = 60f + it * 120f; Native.setBpm(st.bpm) }
-        HFader(HW.T.shuffle, st.shuffle, 0f, z) { st.shuffle = it; Native.setShuffle(it) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Label(HW.T.bar, z.label)
-            SevenSeg("%03d".format(st.bar + 1), 20.dp)
-        }
-        Row(Modifier.width(56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { Led(!st.songMode, HW.C.ledGreen); Led(st.songMode, HW.C.ledAmber) }
             ToggleSwitch(st.songMode, z) { st.songMode = !st.songMode; Native.setSongMode(st.songMode) }
-            Label(if (st.songMode) HW.T.song else HW.T.ptrn, z.label)
+            Label(if (st.songMode) HW.T.song else HW.T.ptrn, z.label, 5.6f)
         }
-        Btn(HW.T.songMenu, st.songOpen, z, Modifier.width(62.dp), HW.C.ledAmber, h) { st.songOpen = !st.songOpen }
+    }
+    val secB: @Composable RowScope.() -> Unit = {
+        Stepper(HW.T.bar, "%03d".format(st.bar + 1), z, { val n = (st.bar - 1).coerceAtLeast(0); Native.setBar(n); st.bar = n }, { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n })
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            ToggleSwitch(st.loopOn, z) { st.loopOn = !st.loopOn; applyLoop() }
+            Label(HW.T.loop, z.label)
+        }
+        Stepper("\u2500 ${HW.T.start} \u2500", "%03d".format(st.loopStart + 1), z, { st.loopStart = (st.loopStart - 1).coerceAtLeast(0); applyLoop() }, { st.loopStart = (st.loopStart + 1).coerceAtMost(63); applyLoop() })
     }
     Column(Modifier.fillMaxWidth().zoneBg(z).padding(horizontal = 4.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         if (portrait) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                secA()
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TBtns(st, z, h, true, onExport)
-                Btn(HW.T.update, false, z, Modifier.weight(1f), h = h) { onUpdate() }
+                Btn(HW.T.songMenu, st.songOpen, z, Modifier.width(54.dp), HW.C.ledAmber, h) { st.songOpen = !st.songOpen }
+                Btn(HW.T.update, false, z, Modifier.width(40.dp), h = h) { onUpdate() }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { mid() }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { secB() }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                secA()
                 TBtns(st, z, h, false, onExport)
-                mid()
+                secB()
+                Btn(HW.T.songMenu, st.songOpen, z, Modifier.width(54.dp), HW.C.ledAmber, h) { st.songOpen = !st.songOpen }
                 Spacer(Modifier.weight(1f))
                 MiniStereoLeds(st.meterL, st.meterR, Modifier.width(30.dp).height(36.dp))
                 Knob(HW.T.vol, Native.getFx(Fx.MASTER), 0.85f, knob, z) { Native.setFx(Fx.MASTER, it) }
-                Btn(HW.T.wall, st.wall, z, Modifier.width(58.dp), HW.C.ledAmber, h) { onToggleWall() }
+                Btn(HW.T.wall, st.wall, z, Modifier.width(52.dp), HW.C.ledAmber, h) { onToggleWall() }
                 Btn(HW.T.update, false, z, Modifier.width(38.dp), h = h) { onUpdate() }
             }
         }
@@ -228,11 +237,6 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
                 Btn(HW.T.set, st.showSet, z, Modifier.width(40.dp), HW.C.ledAmber, 26.dp) { st.showSet = true }
                 Btn(HW.T.setBar, false, z, Modifier.width(46.dp), h = 26.dp) { Native.songFromSelection(st.bar); st.bump() }
                 Stepper(HW.T.songLen, "%02d".format(st.songLen), z, { st.songLen = (st.songLen - 1).coerceAtLeast(1); Native.setSongLen(st.songLen) }, { st.songLen = (st.songLen + 1).coerceAtMost(64); Native.setSongLen(st.songLen) })
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ToggleSwitch(st.loopOn, z) { st.loopOn = !st.loopOn; applyLoop() }
-                    Label(HW.T.loop, z.label)
-                }
-                Stepper(HW.T.start, "%02d".format(st.loopStart + 1), z, { st.loopStart = (st.loopStart - 1).coerceAtLeast(0); applyLoop() }, { st.loopStart = (st.loopStart + 1).coerceAtMost(63); applyLoop() })
                 Stepper(HW.T.length, "%02d".format(st.loopLen), z, { st.loopLen = (st.loopLen - 1).coerceAtLeast(1); applyLoop() }, { st.loopLen = (st.loopLen + 1).coerceAtMost(64); applyLoop() })
             }
         }

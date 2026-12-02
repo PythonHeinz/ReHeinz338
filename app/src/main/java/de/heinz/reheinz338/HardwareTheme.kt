@@ -91,8 +91,8 @@ object HW {
         val knobWhiteBottom = Color(0xFFC8CDD3)
         val drum1LabelBadgeBg = Color(0xFFDCD6C2)
         val drum1LabelBadgeText = Color(0xFF1E2024)
-        val backlightPatternCore = Color(0xFFFFFFFF)
-        val backlightPatternEdge = Color(0xFF9AB4CC)
+        val backlightPatternCore = Color(0xFFDDF0FF)
+        val backlightPatternEdge = Color(0xFF5FA0DC)
         val backlightBankCore = Color(0xFFFF9A8A)
         val backlightBankEdge = Color(0xFF8E1E1E)
         val slideSwitchBody = Color(0xFF22252A)
@@ -304,7 +304,7 @@ object HW {
         val keyHeightPortrait: Dp = 36.dp
         val padLandscape: Dp = G.stepPadHeightDp.dp
         val padPortrait: Dp = 52.dp
-        val pad2Landscape: Dp = 38.dp
+        val pad2Landscape: Dp = 44.dp
         val pad2Portrait: Dp = 26.dp
         val numberStripHeight: Dp = 18.dp       // Ziffernleiste 1-16
         val pad1Height: Dp = 52.dp

@@ -128,7 +128,7 @@ fun HFader(label: String, value: Float, def: Float, zone: Zone, modifier: Modifi
     var v by state
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(
-            Modifier.size(64.dp, 18.dp)
+            Modifier.size(64.dp, 24.dp)
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { o -> v = (o.x / size.width).coerceIn(0f, 1f); onChange(v) },
@@ -139,9 +139,14 @@ fun HFader(label: String, value: Float, def: Float, zone: Zone, modifier: Modifi
         ) {
             val capW = 12.dp.toPx()
             val travel = size.width - capW
+            for (i in 0..9) {
+                val tx = capW / 2f + travel * i / 9f
+                drawLine(zone.tick, Offset(tx, 0f), Offset(tx, 3.dp.toPx()), 1.2f)
+                drawLine(zone.tick, Offset(tx, size.height - 3.dp.toPx()), Offset(tx, size.height), 1.2f)
+            }
             drawRoundRect(HW.C.faderSlot, Offset(0f, size.height / 2f - 2f), Size(size.width, 4f), CornerRadius(2f))
             val x = travel * v
-            drawRect(HW.C.faderCap, Offset(x, 1f), Size(capW, size.height - 2f))
+            drawRect(HW.C.faderCap, Offset(x, 5.dp.toPx()), Size(capW, size.height - 10.dp.toPx()))
             drawLine(HW.C.faderCapLine, Offset(x + capW / 2f, 1f), Offset(x + capW / 2f, size.height - 1f), 1.5f)
         }
         if (label.isNotEmpty()) Label(label, zone.label)
@@ -364,5 +369,46 @@ fun GrDots(gr: Float, zone: Zone) {
             for (t in listOf("0", "5", "10", "15", "20")) Label(t, zone.label, 6f)
         }
         Label("GR dB", zone.label, 6f)
+    }
+}
+
+/** Kleiner Solo-Taster fuer den MIX-Balken. */
+@Composable
+fun SoloKey(on: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(3.dp)
+    Box(Modifier.size(16.dp, 14.dp).clip(shape).background(if (on) HW.C.ledGreen else HW.C.ledOffDark).border(1.dp, HW.C.steelShadow, shape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Text("S", color = HW.C.titleText, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+enum class TKind { REW, PLAY, STOP, FF, REC }
+
+/** Transporttaste mit Piktogramm. PLAY gruen hinterlegt, REC mit rotem Punkt. */
+@Composable
+fun TransportKey(kind: TKind, zone: Zone, modifier: Modifier, h: Dp, onClick: () -> Unit) {
+    val inset = HW.G.buttonInsetPadding.dp
+    val shape = RoundedCornerShape(2.dp)
+    Box(modifier.height(h).background(HW.C.shaft, RoundedCornerShape(3.dp)).clickable(onClick = onClick).padding(inset)) {
+        Box(Modifier.fillMaxSize().clip(shape)
+            .background(if (kind == TKind.PLAY) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(HW.C.playGreen, HW.C.playGreen)) else HW.keyBrush(zone, false), shape)
+            .border(HW.G.bevelWidthDp.dp, HW.C.bevelLight, shape), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(14.dp)) {
+                val w = size.width; val hh = size.height
+                val white = HW.C.titleText
+                fun tri(x0: Float, right: Boolean) {
+                    val p = androidx.compose.ui.graphics.Path()
+                    if (right) { p.moveTo(x0, hh * 0.1f); p.lineTo(x0 + w * 0.5f, hh * 0.5f); p.lineTo(x0, hh * 0.9f) }
+                    else { p.moveTo(x0 + w * 0.5f, hh * 0.1f); p.lineTo(x0, hh * 0.5f); p.lineTo(x0 + w * 0.5f, hh * 0.9f) }
+                    p.close(); drawPath(p, white)
+                }
+                when (kind) {
+                    TKind.PLAY -> tri(w * 0.25f, true)
+                    TKind.REW -> { tri(0f, false); tri(w * 0.5f, false) }
+                    TKind.FF -> { tri(0f, true); tri(w * 0.5f, true) }
+                    TKind.STOP -> drawRect(white, Offset(w * 0.15f, hh * 0.15f), Size(w * 0.7f, hh * 0.7f))
+                    TKind.REC -> drawCircle(HW.C.recRed, w * 0.38f, Offset(w / 2f, hh / 2f))
+                }
+            }
+        }
     }
 }
