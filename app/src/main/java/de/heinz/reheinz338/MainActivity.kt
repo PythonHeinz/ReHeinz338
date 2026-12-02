@@ -364,7 +364,7 @@ private fun ExportDialog(st: Studio, onClose: () -> Unit) {
     HwDialog("WAV-EXPORT", { if (!busy) onClose() }, {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             DText("Takte:")
-            for (n in listOf(1, 2, 4, 8, 16)) Btn("$n", bars == n, HW.Transport, Modifier.width(38.dp), HW.C.keyActive, 30.dp, fill = true) { if (!busy) bars = n }
+            for (n in listOf(1, 2, 4, 8)) Btn("$n", bars == n, HW.Transport, Modifier.width(38.dp), HW.C.keyActive, 30.dp, fill = true) { if (!busy) bars = n }
         }
         DText(status)
     }) {
