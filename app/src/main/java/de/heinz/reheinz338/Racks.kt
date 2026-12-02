@@ -195,6 +195,7 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
     val z = HW.Bass
     val base = 36                       // Klaviatur C..C = 36..48
     var sel by remember { mutableIntStateOf(0) }
+    var pitch by remember { mutableStateOf(true) }  // PITCH MODE: Tasten setzen Noten; aus = Tasten schalten Note/Pause
     var pend by remember { mutableIntStateOf(0) }   // Oktavmarke fuer neue Noten (-1/0/+1)
     val cursor = st.rackStep[b]
     val ed = if (st.playing && cursor >= 0) cursor else sel
@@ -218,7 +219,7 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
             }
         }
     }
-    val side = 56.dp
+    val side = 52.dp
     val line = z.label.copy(alpha = 0.3f)
     RackFrame(st, b, portrait, z, HW.T.rackNames[b], HW.C.steelFrame, strip) {
         // Obere Leiste: drei Kaesten WAVEFORM | 6 Regler | EDIT STEP
@@ -233,34 +234,64 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
             }
         }
         Silk(z)
-        // Klaviaturrahmen: links CLEAR | Mitte Bedienfelder + Klaviatur | rechts BACK, STEP
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Column(Modifier.width(side).fillMaxHeight().background(HW.C.chassisBg).padding(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Btn(HW.T.clear, false, z, Modifier.fillMaxWidth(), h = d.keyH) {
-                    Native.clearPattern(b); sel = 0; pend = 0; st.bump()
+        // Klaviatur-Modul im schwarzen Aussenrahmen: links PITCH MODE/CLEAR | 12 Tasten | rechts BACK/STEP
+        Row(Modifier.weight(1f).fillMaxWidth().border(1.5.dp, HW.C.bassBlackField)) {
+            Column(Modifier.width(side).fillMaxHeight()) {
+                Column(Modifier.weight(1f).fillMaxWidth().background(HW.C.bassBlackField), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                    Text("PITCH", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("MODE", color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Led(pitch, HW.C.ledRed)
+                    GrayKey(Modifier.width(30.dp).height(12.dp)) { pitch = !pitch }
+                }
+                Column(Modifier.weight(1f).fillMaxWidth().background(HW.C.bassSilver), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                    Text(HW.T.clear, color = Color.Black, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    GrayKey(Modifier.width(30.dp).height(12.dp)) { Native.clearPattern(b); sel = 0; pend = 0; st.bump() }
                 }
             }
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Btn(HW.T.down, oct < 0, z, Modifier.weight(1f), HW.C.ledAmber, d.keyH, textSize = 7f) { setOct(if (oct < 0) 0 else -1) }
-                    Btn(HW.T.up, oct > 0, z, Modifier.weight(1f), HW.C.ledAmber, d.keyH, textSize = 7f) { setOct(if (oct > 0) 0 else 1) }
-                    Btn(HW.T.rest, !cur.gate, z, Modifier.weight(1f), HW.C.ledRed, d.keyH, textSize = 7f) { put(cur.copy(gate = false)); next() }
-                    Btn(HW.T.accent, cur.accent, z, Modifier.weight(1.2f), HW.C.ledRed, d.keyH, textSize = 7f) { put(cur.copy(accent = !cur.accent)) }
-                    Btn(HW.T.slide, cur.slide, z, Modifier.weight(1f), HW.C.ledGreen, d.keyH, textSize = 7f) { put(cur.copy(slide = !cur.slide)) }
-                }
-                Piano(base, 8, if (cur.gate) cur.note - 12 * octOf(cur.note) else -1, if (cur.accent) HW.C.ledRed else HW.C.ledAmber,
-                    Modifier.fillMaxWidth().weight(1f).heightIn(min = 56.dp)) { n ->
-                    put(cur.copy(gate = true, note = (n + 12 * pend).coerceIn(12, 96)))
-                    Native.previewBass(b, (n + 12 * pend).coerceIn(12, 96))
+            Box(Modifier.width(1.5.dp).fillMaxHeight().background(HW.C.bassBlackField))
+            BassKeyboard(
+                base, if (cur.gate) cur.note - 12 * octOf(cur.note) else -1, if (cur.accent) HW.C.ledRed else HW.C.ledAmber,
+                listOf(oct < 0, oct > 0, cur.accent, cur.slide), listOf(HW.C.ledAmber, HW.C.ledAmber, HW.C.ledRed, HW.C.ledGreen),
+                cur.gate, !cur.gate,
+                Modifier.weight(1f).fillMaxHeight(),
+                onNote = { n ->
+                    if (pitch) {
+                        val nn = (n + 12 * pend).coerceIn(12, 96)
+                        put(cur.copy(gate = true, note = nn)); Native.previewBass(b, nn)
+                    } else put(cur.copy(gate = !cur.gate))
                     next()
+                },
+                onFn = { i ->
+                    when (i) {
+                        0 -> setOct(if (oct < 0) 0 else -1)
+                        1 -> setOct(if (oct > 0) 0 else 1)
+                        2 -> put(cur.copy(accent = !cur.accent))
+                        else -> put(cur.copy(slide = !cur.slide))
+                    }
+                },
+                onRest = { put(cur.copy(gate = !cur.gate)) }
+            )
+            Box(Modifier.width(1.5.dp).fillMaxHeight().background(HW.C.bassBlackField))
+            Column(Modifier.width(side).fillMaxHeight().background(HW.C.bassSilver)) {
+                Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                    Text(HW.T.back, color = Color.Black, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    GrayKey(Modifier.width(30.dp).height(12.dp)) { sel = (ed + 15) % 16 }
                 }
-            }
-            Column(Modifier.width(side).fillMaxHeight().background(HW.C.chassisBg).padding(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Btn(HW.T.back, false, z, Modifier.fillMaxWidth(), h = d.keyH) { sel = (ed + 15) % 16 }
-                Btn(HW.T.step, false, z, Modifier.fillMaxWidth(), h = d.keyH) { sel = (ed + 1) % 16 }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(HW.C.bassBlackField))
+                Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                    Text(HW.T.step, color = Color.Black, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    GrayKey(Modifier.width(40.dp).height(16.dp)) { sel = (ed + 1) % 16 }
+                }
             }
         }
     }
+}
+
+/** Liegender grauer Rechteck-Taster. */
+@Composable
+fun GrayKey(modifier: Modifier, onClick: () -> Unit) {
+    val s = RoundedCornerShape(2.dp)
+    Box(modifier.background(HW.C.bassGrayKey, s).border(1.dp, HW.C.bevelShadow, s).clickable(onClick = onClick))
 }
 
 @Composable

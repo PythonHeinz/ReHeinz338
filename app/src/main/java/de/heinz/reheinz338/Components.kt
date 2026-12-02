@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -370,50 +371,107 @@ private fun hasBlackAfter(i: Int, whites: Int) = i < whites - 1 && (i % 7) in se
 
 /** Klaviertastatur: 'whites' weisse Tasten ab 'baseNote' (C). 'active' = hervorgehobene MIDI-Note oder -1. */
 @Composable
-fun Piano(baseNote: Int, whites: Int, lit: Int, litColor: Color, modifier: Modifier, onKey: (Int) -> Unit) {
-    val cb by rememberUpdatedState(onKey)
+private val BLACK_AFTER = setOf(0, 1, 3, 4, 5)   // C#, D#, F#, G#, A# nach Taste 1,2,4,5,6
+
+/**
+ * BASS-Klaviatur: 12 weisse Tasten. Tasten 1-8 = Noten C..C (5 schwarze Halbtoene),
+ * Tasten 9-12 = Funktionstasten DOWN/UP/ACCENT/SLIDE mit Funktionskasten darueber.
+ * Ausgeloest wird nur ueber die stehenden Silber-Taster.
+ */
+@Composable
+fun BassKeyboard(
+    baseNote: Int, lit: Int, litColor: Color,
+    fnLit: List<Boolean>, fnColor: List<Color>, noteLed: Boolean, restLed: Boolean,
+    modifier: Modifier, onNote: (Int) -> Unit, onFn: (Int) -> Unit, onRest: () -> Unit
+) {
+    val cbN by rememberUpdatedState(onNote)
+    val cbF by rememberUpdatedState(onFn)
+    val cbR by rememberUpdatedState(onRest)
+    val tm = androidx.compose.ui.text.rememberTextMeasurer()
+    val cols = 12
+    val blackH = 0.5f
     fun whiteNote(i: Int) = baseNote + (i / 7) * 12 + WHITE_SEMI[i % 7]
+    val fnNames = listOf("DOWN", "UP", "ACCENT", "SLIDE")
     Canvas(
-        modifier.well(HW.C.pianoWell).padding(2.dp).pointerInput(baseNote, whites) {
-            // Nur der silberne Stiel (grosszuegig) loest aus
+        modifier.background(HW.C.bassBlackField).pointerInput(baseNote) {
             detectTapGestures { o ->
-                val w = size.width / whites.toFloat()
+                val w = size.width / cols.toFloat()
                 val h = size.height.toFloat()
-                var hit = -1
-                for (i in 0 until whites) {
-                    if (hasBlackAfter(i, whites) && kotlin.math.abs(o.x - (i + 1) * w) <= w * 0.24f && o.y in h * 0.55f * 0.12f..h * 0.55f * 0.96f) { hit = whiteNote(i) + 1; break }
+                // Rest-Taster (rechtes Kaestchen, rechts)
+                if (o.x >= 10.45f * w && o.x <= 11.95f * w && o.y <= h * 0.44f && o.y >= h * 0.12f) { cbR(); return@detectTapGestures }
+                for (i in 0 until 7) {
+                    if (i in BLACK_AFTER && kotlin.math.abs(o.x - (i + 1) * w) <= w * 0.26f && o.y in h * blackH * 0.1f..h * blackH * 0.98f) { cbN(whiteNote(i) + 1); return@detectTapGestures }
                 }
-                if (hit < 0) for (i in 0 until whites) {
-                    if (kotlin.math.abs(o.x - (i + 0.5f) * w) <= w * 0.24f && o.y >= h * 0.58f) { hit = whiteNote(i); break }
+                if (o.y >= h * 0.56f) {
+                    val i = (o.x / w).toInt().coerceIn(0, cols - 1)
+                    if (kotlin.math.abs(o.x - (i + 0.5f) * w) <= w * 0.32f) { if (i < 8) cbN(whiteNote(i)) else cbF(i - 8) }
                 }
-                if (hit >= 0) cb(hit)
             }
         }
     ) {
-        val w = this.size.width / whites
-        val h = this.size.height
-        val cr = HW.G.pianoKeyCornerDp.dp.toPx()
+        val w = size.width / cols
+        val h = size.height
         val stemW = HW.G.pianoStemWidthDp.dp.toPx()
-        fun key(x: Float, kw: Float, kh: Float, base: Color, on: Boolean, stemColor: Color, black: Boolean = false) {
-            val col = if (on && black) androidx.compose.ui.graphics.lerp(base, litColor, 0.5f) else base
-            val p = androidx.compose.ui.graphics.Path().apply {
-                addRoundRect(androidx.compose.ui.geometry.RoundRect(x, 0f, x + kw, kh, CornerRadius(0f), CornerRadius(0f), CornerRadius(cr), CornerRadius(cr)))
-            }
-            drawPath(p, col)
-            // weisse Taste: nur der sichtbare Teil unterhalb der schwarzen Tasten wird getoent
-            if (on && !black) drawRect(androidx.compose.ui.graphics.lerp(base, litColor, 0.4f), Offset(x, kh * 0.55f), Size(kw, kh * 0.45f - cr))
-            val cx = x + kw / 2f
-            val ly = if (black) kh * 0.2f else kh * 0.62f
-            drawCircle(if (on) litColor else HW.C.ledOffDark, 2.6.dp.toPx(), Offset(cx, ly))
-            drawCircle(HW.C.knobSilverBottom, 2.6.dp.toPx(), Offset(cx, ly), style = Stroke(1f))
-            val sy = if (black) kh * 0.42f else kh * 0.70f
-            val sh = if (black) kh * 0.30f else kh * 0.24f
-            val sw = if (black) stemW * 1.8f else stemW
-            drawRect(Brush.horizontalGradient(listOf(HW.C.knobSilverBottom, HW.C.knobSilverTop, HW.C.knobSilverBottom), cx - sw / 2f, cx + sw / 2f), Offset(cx - sw / 2f, sy), Size(sw, sh))
+        val ledR = 2.4.dp.toPx()
+        val line = HW.C.bassBlackField
+        fun led(cx: Float, cy: Float, on: Boolean, col: Color) {
+            drawCircle(if (on) col else HW.C.ledOffDark, ledR, Offset(cx, cy))
+            drawCircle(HW.C.knobSilverBottom, ledR, Offset(cx, cy), style = Stroke(1f))
         }
-        for (i in 0 until whites) key(i * w + 1f, w - 2f, h, HW.C.pianoWhite, whiteNote(i) == lit, HW.C.knobSilverTop)
-        for (i in 0 until whites) if (hasBlackAfter(i, whites))
-            key((i + 1) * w - w * 0.3f, w * 0.6f, h * 0.55f, HW.C.pianoBlack, whiteNote(i) + 1 == lit, HW.C.knobSilverTop, true)
+        fun stem(cx: Float, y: Float, hh: Float, sw: Float) {
+            drawRect(Brush.horizontalGradient(listOf(HW.C.knobSilverBottom, HW.C.knobSilverTop, HW.C.knobSilverBottom), cx - sw / 2f, cx + sw / 2f), Offset(cx - sw / 2f, y), Size(sw, hh))
+        }
+        // weisse Tasten
+        for (i in 0 until cols) {
+            val x = i * w
+            drawRect(HW.C.pianoWhite, Offset(x, 0f), Size(w, h))
+            val isLit = i < 8 && whiteNote(i) == lit
+            if (isLit) drawRect(androidx.compose.ui.graphics.lerp(HW.C.pianoWhite, litColor, 0.4f), Offset(x, h * 0.5f), Size(w, h * 0.5f))
+            val cx = x + w / 2f
+            if (i < 8) led(cx, h * 0.64f, isLit, litColor) else led(cx, h * 0.64f, fnLit[i - 8], fnColor[i - 8])
+            stem(cx, h * 0.72f, h * 0.22f, stemW)
+        }
+        // schwarze Halbtoene
+        for (i in BLACK_AFTER) {
+            val cx = (i + 1) * w
+            val kw = w * 0.62f
+            val kh = h * blackH
+            val on = whiteNote(i) + 1 == lit
+            val p = androidx.compose.ui.graphics.Path().apply {
+                addRoundRect(androidx.compose.ui.geometry.RoundRect(cx - kw / 2f, 0f, cx + kw / 2f, kh, CornerRadius(0f), CornerRadius(0f), CornerRadius(4.dp.toPx()), CornerRadius(4.dp.toPx())))
+            }
+            drawPath(p, if (on) androidx.compose.ui.graphics.lerp(HW.C.pianoBlack, litColor, 0.5f) else HW.C.pianoBlack)
+            led(cx, kh * 0.2f, on, litColor)
+            stem(cx, kh * 0.42f, kh * 0.34f, stemW * 1.6f)
+        }
+        // Funktionskasten ueber Taste 9-12
+        val fx = 8 * w
+        val boxH = h * 0.44f
+        val barT = h * 0.46f
+        val barH = h * 0.11f
+        drawRect(HW.C.bassSilver, Offset(fx + 1.5f, 1f), Size(2 * w - 3f, boxH))
+        drawRect(HW.C.bassSilver, Offset(fx + 2 * w + 1.5f, 1f), Size(2 * w - 3f, boxH))
+        drawRect(HW.C.bassBlackField, Offset(fx, barT), Size(4 * w, barH))
+        for (k in 0 until 4) {
+            val m = tm.measure(fnNames[k], androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 5.sp, fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false)
+            drawText(m, topLeft = Offset(fx + k * w + (w - m.size.width) / 2f, barT + (barH - m.size.height) / 2f))
+            if (k > 0) drawLine(Color.White.copy(alpha = 0.35f), Offset(fx + k * w, barT + 2f), Offset(fx + k * w, barT + barH - 2f), 1f)
+        }
+        // Achtelnote + LED (links)
+        val nm = tm.measure("\u266A", androidx.compose.ui.text.TextStyle(color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+        drawText(nm, topLeft = Offset(fx + w * 0.45f, (boxH - nm.size.height) / 2f))
+        led(fx + w * 1.45f, boxH / 2f, noteLed, HW.C.ledAmber)
+        // Pause (selbst gezeichnet) + rote LED + grauer Taster (rechts)
+        val rx = fx + 2 * w
+        val rc = Offset(rx + w * 0.4f, boxH * 0.5f)
+        drawCircle(Color.Black, 1.6.dp.toPx(), Offset(rc.x - 2.dp.toPx(), rc.y - 3.dp.toPx()))
+        drawLine(Color.Black, Offset(rc.x - 2.dp.toPx(), rc.y - 3.dp.toPx()), Offset(rc.x + 2.dp.toPx(), rc.y + 5.dp.toPx()), 1.8.dp.toPx())
+        led(rx + w * 0.95f, boxH / 2f, restLed, HW.C.ledRed)
+        drawRoundRect(HW.C.bassGrayKey, Offset(rx + w * 1.3f, boxH * 0.32f), Size(w * 0.65f, boxH * 0.36f), CornerRadius(2.dp.toPx()))
+        // schwarze Trennlinien
+        for (i in 1 until cols) drawLine(line, Offset(i * w, if (i > 8) boxH + 1f else 0f), Offset(i * w, h), 1.5f)
+        drawLine(line, Offset(fx, 0f), Offset(fx, h), 2f)
+        drawLine(line, Offset(fx + 2 * w, 0f), Offset(fx + 2 * w, boxH), 1.5f)
     }
 }
 
