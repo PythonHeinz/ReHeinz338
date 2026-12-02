@@ -64,8 +64,8 @@
 | knobWhiteBottom | `Color(0xFFC8CDD3)` |  |
 | drum1LabelBadgeBg | `Color(0xFFDCD6C2)` |  |
 | drum1LabelBadgeText | `Color(0xFF1E2024)` |  |
-| backlightPatternCore | `Color(0xFFFFFFFF)` |  |
-| backlightPatternEdge | `Color(0xFF9AB4CC)` |  |
+| backlightPatternCore | `Color(0xFFDDF0FF)` |  |
+| backlightPatternEdge | `Color(0xFF5FA0DC)` |  |
 | backlightBankCore | `Color(0xFFFF9A8A)` |  |
 | backlightBankEdge | `Color(0xFF8E1E1E)` |  |
 | slideSwitchBody | `Color(0xFF22252A)` |  |
@@ -216,7 +216,7 @@
 | wallKeyTextSize | `7.5f` | Tastertext in den MIX-Streifen der Wand (sp) |
 | titleInsetDp | `14f` | Einzug der Titelbalken (Schrauben) |
 | railWidthDp | `84f` | Rack-Leiste im FOKUS Querformat |
-| silkscreenTextSize | `8.5f` | Siebdruck-Beschriftung (sp) |
+| silkscreenTextSize | `8f` | Siebdruck-Beschriftung (sp) |
 | silkLetterSpacing | `0.8f` | Sperrung der Beschriftung (sp) |
 | silkLineDp | `0.8f` | Siebdruck-Trennlinien |
 | buttonInsetPadding | `2f` | Rand zwischen Taster und dunklem Schacht (dp) |
@@ -244,7 +244,7 @@
 | keyHeight | `22.dp` |  |
 | keyHeightPortrait | `36.dp` |  |
 | padPortrait | `52.dp` |  |
-| pad2Landscape | `38.dp` |  |
+| pad2Landscape | `44.dp` |  |
 | pad2Portrait | `26.dp` |  |
 | numberStripHeight | `18.dp` | Ziffernleiste 1-16 |
 | pad1Height | `52.dp` |  |
