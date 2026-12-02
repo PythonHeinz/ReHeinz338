@@ -94,6 +94,8 @@ object HW {
         val backlightBankEdge = Color(0xFF8E1E1E)
         val slideSwitchBody = Color(0xFF22252A)
         val slideSwitchGroove = Color(0xFF555B64)
+        val chassisBg = Color(0xFF1B1511)      // Fuellflaeche unter kompakten Racks
+        val numberStrip = Color(0xFF181A1E)    // Ziffernleiste unter den Step-Tastern
         val d2BlockBar = Color(0xFF2E3034)
         val d2BlockTitle = Color(0xFFFF9A3C)
         val d1PadLed = Color(0xFFFF7A6A)
@@ -261,9 +263,9 @@ object HW {
         const val pianoStemWidthDp = 6f     // Silber-Tastersteg auf jeder Klaviertaste
         const val slideSwitchWidthDp = 26f  // Laenge des Schiebeschalters (dp)
         const val slideSwitchGrooves = 4    // Riffeln auf dem Schieber
-        const val drum1MiniKnobDp = 18f
+        const val drum1MiniKnobDp = 21f
         const val drum1SelectorDp = 38f     // 12-Positionen-Drehwahlschalter DRUM 1
-        const val drum2MiniKnobDp = 16f
+        const val drum2MiniKnobDp = 20f
         const val drum2UnitDp = 27f         // Breite einer Poti-Zelle in DRUM 2 (Hochformat, scrollend)
         const val backlightOffsetX = 0.62f  // Gluehkern, Anteil der Breite
         const val backlightOffsetY = 0.65f  // Gluehkern, Anteil der Hoehe
@@ -299,9 +301,9 @@ object HW {
         val keyHeightPortrait: Dp = 36.dp
         val padLandscape: Dp = G.stepPadHeightDp.dp
         val padPortrait: Dp = 52.dp
-        val pad2Landscape: Dp = 42.dp
-        val pad2Portrait: Dp = 50.dp
-        val pad1Height: Dp = 40.dp
+        val pad2Landscape: Dp = 48.dp
+        val pad2Portrait: Dp = 54.dp
+        val pad1Height: Dp = 50.dp
         val titleBar: Dp = 14.dp
         val patternWidth: Dp = 104.dp
         val mixWidth: Dp = 100.dp

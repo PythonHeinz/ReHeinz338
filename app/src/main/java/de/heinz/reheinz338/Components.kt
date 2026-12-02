@@ -124,7 +124,7 @@ fun WoodCheek(width: Dp) {
 
 @Composable
 fun Label(text: String, color: Color, size: Float = HW.G.silkscreenTextSize, modifier: Modifier = Modifier) {
-    Text(text, color = color, fontSize = (size * HW.G.fontScale).sp, letterSpacing = HW.G.silkLetterSpacing.sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = modifier)
+    Text(text, color = color, fontSize = (size * HW.G.fontScale).sp, letterSpacing = (if (size < 7f) 0.1f else HW.G.silkLetterSpacing).sp, textAlign = TextAlign.Center, maxLines = 1, softWrap = false, modifier = modifier)
 }
 
 /** Titelbalken (PATTERN, MIX, PCF ...) mit optionaler Status-LED rechts. */

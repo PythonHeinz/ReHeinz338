@@ -150,9 +150,8 @@ fun HFader(label: String, value: Float, def: Float, zone: Zone, modifier: Modifi
 
 /** Geriffelter Drehwahlschalter mit ringfoermig angeordneten Kuerzeln (Position 0 oben, im Uhrzeigersinn). */
 @Composable
-fun RotarySelector(labels: List<String>, sel: Int, zone: Zone, onSelect: (Int) -> Unit) {
+fun RotarySelector(labels: List<String>, sel: Int, zone: Zone, body: Dp = HW.G.drum1SelectorDp.dp, onSelect: (Int) -> Unit) {
     val n = labels.size
-    val body = HW.G.drum1SelectorDp.dp
     val ring = body / 2 + 15.dp
     val total = ring * 2 + 10.dp
     val cb by rememberUpdatedState(onSelect)
@@ -182,7 +181,7 @@ fun RotarySelector(labels: List<String>, sel: Int, zone: Zone, onSelect: (Int) -
             val a = Math.toRadians(-90.0 + 360.0 * i / n)
             val ox = (ring.value * cos(a)).toFloat(); val oy = (ring.value * sin(a)).toFloat()
             Text(labels[i], color = if (i == sel) HW.C.ledAmber else zone.label, fontSize = (7 * HW.G.fontScale).sp, fontWeight = if (i == sel) FontWeight.Bold else FontWeight.Normal,
-                maxLines = 1, softWrap = false, modifier = Modifier.offset(ox.dp, oy.dp))
+                maxLines = 1, softWrap = false, modifier = Modifier.offset((ox - 5f).dp, (oy - 4f).dp))
         }
     }
 }
