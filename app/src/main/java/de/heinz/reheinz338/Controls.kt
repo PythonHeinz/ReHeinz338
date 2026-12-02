@@ -129,7 +129,7 @@ fun HFader(label: String, value: Float, def: Float, zone: Zone, modifier: Modifi
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (label.isNotEmpty()) Label(label, zone.label)
         Canvas(
-            Modifier.size(64.dp, 24.dp)
+            Modifier.size(52.dp, 24.dp)
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { o -> v = (o.x / size.width).coerceIn(0f, 1f); onChange(v) },
