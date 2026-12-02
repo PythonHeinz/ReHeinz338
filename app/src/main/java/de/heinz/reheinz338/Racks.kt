@@ -281,11 +281,10 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(HW.C.bassBlackField))
                 Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                     Text(HW.T.step, color = Color.Black, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    GrayKey(Modifier.width(40.dp).height(14.dp)) { sel = (ed + 1) % 16 }
+                    GrayKey(Modifier.width(40.dp).height(20.dp)) { sel = (ed + 1) % 16 }
                 }
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().background(HW.C.chassisBg))
     }
 }
 
@@ -296,6 +295,7 @@ fun GrayKey(modifier: Modifier, onClick: () -> Unit) {
     Box(modifier.background(HW.C.bassBlackField, s).padding(1.2.dp).clickable(onClick = onClick)) {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(HW.C.knobSilverTop, HW.C.knobSilverBottom)), RoundedCornerShape(1.5.dp)))
         Box(Modifier.align(Alignment.TopCenter).padding(top = 0.8.dp, start = 2.dp, end = 2.dp).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.85f)))
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 0.5.dp, start = 1.dp, end = 1.dp).fillMaxWidth().height(2.dp).background(Color.Black.copy(alpha = 0.3f)))
     }
 }
 

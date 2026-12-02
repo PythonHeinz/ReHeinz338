@@ -474,16 +474,16 @@ fun BassKeyboard(
         run {
             val hx = fx + w * 0.62f
             val hy = boxH * 0.76f
-            rotate(-22f, Offset(hx, hy)) { drawOval(Color.Black, Offset(hx - 4.6f * u, hy - 3.2f * u), Size(9.2f * u, 6.4f * u)) }
-            val sx = hx + 4.2f * u
+            rotate(-22f, Offset(hx, hy)) { drawOval(Color.Black, Offset(hx - 5.6f * u, hy - 4f * u), Size(11.2f * u, 8f * u)) }
+            val sx = hx + 5f * u
             val top = boxH * 0.16f
-            drawLine(Color.Black, Offset(sx, hy - 0.5f * u), Offset(sx, top), 1.7f * u)
+            drawLine(Color.Black, Offset(sx, hy - 0.5f * u), Offset(sx, top), 2.4f * u)
             for (k in 0..1) {
-                val y0 = top + k * 4.6f * u
+                val y0 = top + k * 5.2f * u
                 val p = androidx.compose.ui.graphics.Path().apply {
                     moveTo(sx, y0)
-                    cubicTo(sx + 1f * u, y0 + 3.5f * u, sx + 7.5f * u, y0 + 3f * u, sx + 6f * u, y0 + 8.5f * u)
-                    cubicTo(sx + 6.5f * u, y0 + 4.5f * u, sx + 2.5f * u, y0 + 4f * u, sx, y0 + 4.2f * u)
+                    cubicTo(sx + 1f * u, y0 + 4f * u, sx + 9f * u, y0 + 3.5f * u, sx + 7f * u, y0 + 10f * u)
+                    cubicTo(sx + 7.5f * u, y0 + 6f * u, sx + 3f * u, y0 + 5.5f * u, sx, y0 + 5.6f * u)
                     close()
                 }
                 drawPath(p, Color.Black)
@@ -494,13 +494,13 @@ fun BassKeyboard(
         run {
             val cx0 = fx + 2 * w + w * 0.5f
             val cy0 = boxH * 0.5f
-            drawLine(Color.Black, Offset(cx0 + 3.5f * u, cy0 - 8 * u), Offset(cx0 - 3f * u, cy0 + 9 * u), 2.1f * u)
+            drawLine(Color.Black, Offset(cx0 + 3.5f * u, cy0 - 8 * u), Offset(cx0 - 3f * u, cy0 + 9 * u), 2.9f * u)
             val bow = androidx.compose.ui.graphics.Path().apply {
                 moveTo(cx0 + 3.5f * u, cy0 - 8 * u)
                 quadraticBezierTo(cx0 - 1f * u, cy0 - 9.5f * u, cx0 - 3f * u, cy0 - 5.5f * u)
             }
-            drawPath(bow, Color.Black, style = Stroke(1.7f * u))
-            drawCircle(Color.Black, 2.6f * u, Offset(cx0 - 3f * u, cy0 - 4.6f * u))
+            drawPath(bow, Color.Black, style = Stroke(2.4f * u))
+            drawCircle(Color.Black, 3.3f * u, Offset(cx0 - 3f * u, cy0 - 4.6f * u))
         }
         led(fx + 2 * w + w * 1.12f, boxH / 2f, restLed)
         // flacher Hardware-Taster: schwarzer Einbaurahmen, Metallflaeche, helle Oberkante
