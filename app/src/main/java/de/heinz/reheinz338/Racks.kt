@@ -146,11 +146,12 @@ fun MixStrip(st: Studio, ch: Int, portrait: Boolean, modifier: Modifier) {
 /** Rack als durchgehende Frontplatte: PATTERN | Inhalt | MIX (Querformat) bzw. PATTERN und MIX oben, Inhalt darunter (Hochformat).
  *  Trennung nur ueber feine Linien, vier Schrauben in den Ecken. */
 @Composable
-fun RackFrame(st: Studio, rack: Int, portrait: Boolean, zone: Zone, name: String, nameColor: Color, titleTrailing: (@Composable RowScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun RackFrame(st: Studio, rack: Int, portrait: Boolean, zone: Zone, name: String, nameColor: Color, titleTrailing: (@Composable RowScope.() -> Unit)? = null, chassisBelow: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val body: @Composable (Modifier) -> Unit = { m ->
         Column(m.zoneBg(zone), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             TitleBar(name, nameColor, trailing = titleTrailing)
-            Column(Modifier.weight(1f).fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+            Column((if (chassisBelow) Modifier else Modifier.weight(1f)).fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+            if (chassisBelow) Box(Modifier.weight(1f).fillMaxWidth().background(HW.C.chassisBg))
         }
     }
     val frame = Modifier.fillMaxSize().background(HW.C.steelShadow).padding(1.dp).screws()
@@ -222,7 +223,7 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
     }
     val side = 52.dp
     val line = z.label.copy(alpha = 0.3f)
-    RackFrame(st, b, portrait, z, HW.T.rackNames[b], HW.C.steelFrame, strip) {
+    RackFrame(st, b, portrait, z, HW.T.rackNames[b], HW.C.steelFrame, strip, chassisBelow = true) {
         // Obere Leiste: drei Kaesten WAVEFORM | 6 Regler | EDIT STEP
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
             BassWave(b, z)

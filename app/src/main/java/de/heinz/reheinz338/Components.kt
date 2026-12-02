@@ -494,13 +494,13 @@ fun BassKeyboard(
         run {
             val cx0 = fx + 2 * w + w * 0.5f
             val cy0 = boxH * 0.5f
-            drawLine(Color.Black, Offset(cx0 + 3.5f * u, cy0 - 8 * u), Offset(cx0 - 3f * u, cy0 + 9 * u), 2.9f * u)
+            drawLine(Color.Black, Offset(cx0 + 3.5f * u, cy0 - 7 * u), Offset(cx0 - 3f * u, cy0 + 9 * u), 2.9f * u)
             val bow = androidx.compose.ui.graphics.Path().apply {
-                moveTo(cx0 + 3.5f * u, cy0 - 8 * u)
-                quadraticBezierTo(cx0 - 1f * u, cy0 - 9.5f * u, cx0 - 3f * u, cy0 - 5.5f * u)
+                moveTo(cx0 - 5.5f * u, cy0 - 3.8f * u)
+                quadraticBezierTo(cx0 - 1.5f * u, cy0 - 3.2f * u, cx0 + 3.5f * u, cy0 - 7 * u)
             }
             drawPath(bow, Color.Black, style = Stroke(2.4f * u))
-            drawCircle(Color.Black, 3.3f * u, Offset(cx0 - 3f * u, cy0 - 4.6f * u))
+            drawCircle(Color.Black, 3.3f * u, Offset(cx0 - 5.5f * u, cy0 - 4.2f * u))
         }
         led(fx + 2 * w + w * 1.12f, boxH / 2f, restLed)
         // flacher Hardware-Taster: schwarzer Einbaurahmen, Metallflaeche, helle Oberkante
