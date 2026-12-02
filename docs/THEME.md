@@ -10,18 +10,27 @@
 | knobDiameterDp | `30f` | Regler im FOKUS Querformat |
 | stepPadHeightDp | `34f` | Schritt-Taster FOKUS Querformat |
 | fontScale | `1.0f` | Faktor auf alle Schriftgroessen |
-| bevelWidthDp | `1f` | Kantenbreite von Tastern und Gehaeuse |
+| bevelWidthDp | `1.5f` | Kantenbreite von Tastern und Gehaeuse |
 | zoomKnobDp | `44f` | Regler im Zoom-Panel (Bass, FX) |
 | zoomDrumKnobDp | `34f` | Regler im Drum-Zoom-Panel |
 | wallPatternDp | `128f` | Breite der Pattern-Spalte in der Wand |
 | wallMixDp | `110f` | Breite des MIX-Streifens in der Wand |
 | wallFxDp | `150f` | Breite des FX-Blocks in der Wand |
 | wallKnobDp | `20f` | Mini-Regler in der Wand |
+| pianoKeyCornerDp | `3.5f` | abgerundete untere Tastenecken |
+| pianoStemWidthDp | `6f` | Silber-Tastersteg auf jeder Klaviertaste |
+| slideSwitchWidthDp | `26f` | Laenge des Schiebeschalters (dp) |
+| slideSwitchGrooves | `4` | Riffeln auf dem Schieber |
+| drum1MiniKnobDp | `18f` |  |
+| drum1SelectorDp | `38f` | 12-Positionen-Drehwahlschalter DRUM 1 |
+| drum2MiniKnobDp | `16f` |  |
+| backlightOffsetX | `0.62f` | Gluehkern, Anteil der Breite |
+| backlightOffsetY | `0.65f` | Gluehkern, Anteil der Hoehe |
 | wallKeyTextSize | `7.5f` | Tastertext in den MIX-Streifen der Wand (sp) |
 | titleInsetDp | `14f` | Einzug der Titelbalken (Schrauben) |
 | railWidthDp | `84f` | Rack-Leiste im FOKUS Querformat |
 | silkscreenTextSize | `8.5f` | Siebdruck-Beschriftung (sp) |
-| silkLetterSpacing | `0.5f` | Sperrung der Beschriftung (sp) |
+| silkLetterSpacing | `0.8f` | Sperrung der Beschriftung (sp) |
 | silkLineDp | `0.8f` | Siebdruck-Trennlinien |
 | buttonInsetPadding | `2f` | Rand zwischen Taster und dunklem Schacht (dp) |
 | ledDotSize | `3.5f` | Status-LED-Punkt im Taster (dp) |
@@ -70,7 +79,7 @@
 | steelLight | `Color(0xFF6E757E)` |  |
 | steelShadow | `Color(0xFF0E1012)` |  |
 | appBackground | `Color(0xFF15110E)` | Titelbalken |
-| patternTitle | `Color(0xFF8E2F3A)` |  |
+| patternTitle | `Color(0xFFA83232)` |  |
 | mixTitle | `Color(0xFF6E8A3A)` |  |
 | fxTitle | `Color(0xFF2E6A8A)` |  |
 | masterTitle | `Color(0xFF8A7A2C)` |  |
@@ -95,12 +104,12 @@
 | pianoBlack | `Color(0xFF181A1E)` |  |
 | pianoActive | `Color(0xFFFFB020)` | Step-Taster Drum 1 (vier Farbgruppen) |
 | d1Group | `listOf(Color(0xFFC83228), Color(0xFFD86820), Color(0xFFE0B828), Color(0xFFE6E2D6))` |  |
-| d1PadOff | `Color(0xFF3A3C41)` | Step-Taster Drum 2 |
+| d1PadOff | `Color(0xFF282A2E)` | Step-Taster Drum 2 |
 | d2Pad | `Color(0xFFC2BCB0)` |  |
 | d2PadLed | `Color(0xFFD83228)` |  |
 | d2PadOn | `Color(0xFFFFB347)` |  |
 | padLed | `Color(0xFFFFF4D0)` |  |
-| padPlayLift | `0.28f` | Bass-Schritttaster |
+| padPlayLift | `0.45f` | Bass-Schritttaster |
 | bassPadOff | `Color(0xFF9EA4AB)` |  |
 | bassPadOn | `Color(0xFFFFB020)` |  |
 | bassPadPlay | `Color(0xFFFF3B2A)` |  |
@@ -109,6 +118,16 @@
 | knobSilverBottom | `Color(0xFF7C838A)` |  |
 | knobDarkTop | `Color(0xFF3C424A)` |  |
 | knobDarkBottom | `Color(0xFF2C3036)` |  |
+| knobWhiteTop | `Color(0xFFF2F4F7)` |  |
+| knobWhiteBottom | `Color(0xFFC8CDD3)` |  |
+| drum1LabelBadgeBg | `Color(0xFFDCD6C2)` |  |
+| drum1LabelBadgeText | `Color(0xFF1E2024)` |  |
+| backlightPatternCore | `Color(0xFFFFFFFF)` |  |
+| backlightPatternEdge | `Color(0xFF9AB4CC)` |  |
+| backlightBankCore | `Color(0xFFFF9A8A)` |  |
+| backlightBankEdge | `Color(0xFF8E1E1E)` |  |
+| slideSwitchBody | `Color(0xFF22252A)` |  |
+| slideSwitchGroove | `Color(0xFF555B64)` |  |
 | knobRedTop | `Color(0xFFE04A3C)` |  |
 | knobRedBottom | `Color(0xFFC83228)` |  |
 | knobBlackTop | `Color(0xFF3A3A3C)` |  |
@@ -130,7 +149,7 @@
 | shaft | `Color(0xFF14161A)` |  |
 | wellFill | `Color(0xFF1A1C20)` |  |
 | grainLight | `Color(0x0EFFFFFF)` |  |
-| grainDark | `Color(0x2A000000)` |  |
+| grainDark | `Color(0x38000000)` |  |
 | screwTop | `Color(0xFFB8BDC3)` |  |
 | screwBottom | `Color(0xFF6A7078)` |  |
 | screwSlot | `Color(0xFF22262A)` | Dialoge / Zoom-Panel |
