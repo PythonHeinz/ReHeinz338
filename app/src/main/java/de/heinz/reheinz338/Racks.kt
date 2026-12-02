@@ -467,9 +467,15 @@ fun FxComp(st: Studio, d: Dim) {
 /** Effektturm einspaltig (Hochformat). */
 @Composable
 fun FxTower(st: Studio, portrait: Boolean) {
-    val d = fxDim(portrait)
+    val d = fxDim(false)
     Column(Modifier.fillMaxWidth().background(HW.C.steelFrame).padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        FxMaster(st, d); FxPcf(st, d); FxDelay(st, d); FxDist(st, d); FxComp(st, d)
+        FxMaster(st, d)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.weight(1f)) { FxPcf(st, d) }; Box(Modifier.weight(1f)) { FxDelay(st, d) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.weight(1f)) { FxDist(st, d) }; Box(Modifier.weight(1f)) { FxComp(st, d) }
+        }
     }
 }
 

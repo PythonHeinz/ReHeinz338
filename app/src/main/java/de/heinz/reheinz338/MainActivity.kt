@@ -157,7 +157,7 @@ private fun PortraitStudio(st: Studio, onUpdate: () -> Unit, onExport: () -> Uni
                 1 -> BassRack(st, 1, true)
                 2 -> DrumRack(st, 0, true)
                 3 -> DrumRack(st, 1, true)
-                else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { FxTower(st, true) }
+                else -> Column(Modifier.fillMaxSize().background(HW.C.chassisBg).verticalScroll(rememberScrollState())) { FxTower(st, true) }
             }
         }
     }

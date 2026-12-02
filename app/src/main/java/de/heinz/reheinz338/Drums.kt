@@ -65,6 +65,7 @@ private fun VLine(z: Zone) {
 @Composable
 fun Drum1Field(sel: Int, onSel: (Int) -> Unit, z: Zone, scroll: Boolean, modifier: Modifier = Modifier, compact: Boolean = false) {
     val kd = (HW.G.drum1MiniKnobDp * (if (compact) 0.62f else 1f)).dp
+    val ls = if (compact) 5.2f else LBL
     val slotH = 38.dp
     val swH = 44.dp
     val mod = if (scroll) modifier.horizontalScroll(rememberScrollState()) else modifier
@@ -75,11 +76,11 @@ fun Drum1Field(sel: Int, onSel: (Int) -> Unit, z: Zone, scroll: Boolean, modifie
             Column(cm.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                 val v = c.voice
                 Slot(slotH) {
-                    if (v < 0) Knob("LEVEL", Native.getAccentLevel(), 1f, kd, z, KnobStyle.RED, LBL, ticks = false, labelAbove = true) { Native.setAccentLevel(it) }
-                    else Knob("LEVEL", Native.getDrumParam(0, v, P_LEVEL), 0.8f, kd, z, KnobStyle.RED, LBL, ticks = false, labelAbove = true) { Native.setDrumParam(0, v, P_LEVEL, it) }
+                    if (v < 0) Knob(shortLbl("LEVEL", compact), Native.getAccentLevel(), 1f, kd, z, KnobStyle.RED, ls, ticks = false, labelAbove = true) { Native.setAccentLevel(it) }
+                    else Knob(shortLbl("LEVEL", compact), Native.getDrumParam(0, v, P_LEVEL), 0.8f, kd, z, KnobStyle.RED, ls, ticks = false, labelAbove = true) { Native.setDrumParam(0, v, P_LEVEL, it) }
                 }
-                Slot(slotH) { c.k2?.let { (n, id) -> Knob(n, Native.getDrumParam(0, v, id), 0.5f, kd, z, KnobStyle.WHITE, LBL, ticks = false) { Native.setDrumParam(0, v, id, it) } } }
-                Slot(slotH) { c.k3?.let { (n, id) -> Knob(n, Native.getDrumParam(0, v, id), 0.5f, kd, z, KnobStyle.WHITE, LBL, ticks = false) { Native.setDrumParam(0, v, id, it) } } }
+                Slot(slotH) { c.k2?.let { (n, id) -> Knob(shortLbl(n, compact), Native.getDrumParam(0, v, id), 0.5f, kd, z, KnobStyle.WHITE, ls, ticks = false) { Native.setDrumParam(0, v, id, it) } } }
+                Slot(slotH) { c.k3?.let { (n, id) -> Knob(shortLbl(n, compact), Native.getDrumParam(0, v, id), 0.5f, kd, z, KnobStyle.WHITE, ls, ticks = false) { Native.setDrumParam(0, v, id, it) } } }
                 Box(Modifier.height(swH).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     if (c.alt != null) {
                         var alt by remember(v) { mutableStateOf(Native.getDrumAlt(v)) }
@@ -104,14 +105,21 @@ private class KRef(val label: String, val voice: Int, val param: Int, val also: 
 private const val ACC = -1
 private const val FLAM = -2
 
+/** Hochformat: engere Spalten, kleinere Regler/Beschriftungen. */
+private val LocalCompact = androidx.compose.runtime.compositionLocalOf { false }
+private fun shortLbl(n: String, c: Boolean) = if (!c) n else when (n) { "LEVEL" -> "LVL"; "DECAY" -> "DEC"; "SNAPPY" -> "SNP"; else -> n }
+
 private val ORANGE_TITLE get() = HW.C.d2BlockTitle
 
 @Composable
 private fun D2Knob(k: KRef?, kd: androidx.compose.ui.unit.Dp, z: Zone, modifier: Modifier) {
+    val c = LocalCompact.current
+    val kd = if (c) kd * 0.7f else kd
+    val ls = if (c) 5f else LBL2
     Box(modifier.height(42.dp), contentAlignment = Alignment.Center) {
         if (k != null) when (k.param) {
-            ACC -> Knob(k.label, Native.getAccentLevel(), 1f, kd, z, KnobStyle.BLACK, LBL2, false, HW.C.d2Pointer, true, true) { Native.setAccentLevel(it) }
-            else -> Knob(k.label, Native.getDrumParam(1, k.voice, k.param), if (k.param == P_LEVEL) 0.8f else 0.5f, kd, z, KnobStyle.BLACK, LBL2, false, HW.C.d2Pointer, true, true) {
+            ACC -> Knob(shortLbl(k.label, c), Native.getAccentLevel(), 1f, kd, z, KnobStyle.BLACK, ls, false, HW.C.d2Pointer, true, true) { Native.setAccentLevel(it) }
+            else -> Knob(shortLbl(k.label, c), Native.getDrumParam(1, k.voice, k.param), if (k.param == P_LEVEL) 0.8f else 0.5f, kd, z, KnobStyle.BLACK, ls, false, HW.C.d2Pointer, true, true) {
                 Native.setDrumParam(1, k.voice, k.param, it)
                 if (k.also >= 0) Native.setDrumParam(1, k.also, k.param, it)
             }
@@ -159,7 +167,8 @@ private fun RowScope.D2Block(titles: List<String>, rows: List<List<KRef?>>, selI
 
 /** DRUM 2: 9 Bloecke durch Siebdruck-Linien getrennt (AC/FLAM, BD, SD, LT, MT, HT, RS CP, CH OH, CC RC). */
 @Composable
-fun Drum2Field(sel: Int, onSel: (Int) -> Unit, z: Zone, scroll: Boolean, modifier: Modifier = Modifier) {
+fun Drum2Field(sel: Int, onSel: (Int) -> Unit, z: Zone, scroll: Boolean, modifier: Modifier = Modifier, compact: Boolean = false) {
+  androidx.compose.runtime.CompositionLocalProvider(LocalCompact provides compact) {
     val mod = if (scroll) modifier.horizontalScroll(rememberScrollState()) else modifier
     Row(mod.height(IntrinsicSize.Min)) {
         D2Block(listOf("AC"), listOf(listOf(KRef("", -1, ACC))), listOf(0), listOf("AC"), sel, onSel, z, scroll, selAtBottom = false) {
@@ -195,6 +204,7 @@ fun Drum2Field(sel: Int, onSel: (Int) -> Unit, z: Zone, scroll: Boolean, modifie
         VLine(z)
         D2Block(listOf("CC", "RC"), listOf(listOf(KRef("LEVEL", 8, P_LEVEL), KRef("LEVEL", 7, P_LEVEL)), listOf(KRef("TUNE", 8, P_TUNE), KRef("TUNE", 7, P_TUNE))), listOf(10, 11), listOf("CC", "RC"), sel, onSel, z, scroll)
     }
+  }
 }
 
 /** Quadratische 3D-Tastenkappe im vertieften Bett, schmaler LED-Schlitz im oberen Drittel (DRUM 2). */
@@ -230,7 +240,7 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
                 RotarySelector(labels, if (sel == 0) 11 else sel - 1, z) { i -> sel = if (i == 11) 0 else i + 1; val v = D1_COLS[sel].voice; if (v >= 0) Native.previewDrum(0, v) }
             }
         } else {
-            Drum2Field(sel, { sel = it }, z, portrait, Modifier.fillMaxWidth())
+            Drum2Field(sel, { sel = it }, z, false, Modifier.fillMaxWidth(), compact = portrait)
         }
     }
     val steps: @Composable () -> Unit = {
