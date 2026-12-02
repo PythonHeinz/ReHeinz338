@@ -135,7 +135,7 @@ private fun PortraitStudio(st: Studio, onUpdate: () -> Unit, onExport: () -> Uni
     Column(Modifier.fillMaxSize().padding(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Transport(st, true, {}, onUpdate, onExport)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            for (i in 0 until 5) Btn(HW.T.tabs[i], pager.currentPage == i, HW.Transport, Modifier.weight(1f), HW.C.keyActive, 34.dp) { scope.launch { pager.animateScrollToPage(i) } }
+            for (i in 0 until 5) Btn(HW.T.tabs[i], pager.currentPage == i, HW.Transport, Modifier.weight(1f), HW.C.keyActive, 34.dp, fill = true) { scope.launch { pager.animateScrollToPage(i) } }
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
             when (page) {
@@ -165,7 +165,7 @@ private fun Stepper(label: String, text: String, z: Zone, onMinus: () -> Unit, o
 private fun RowScope.TBtns(st: Studio, z: Zone, h: Dp, wide: Boolean, onExport: () -> Unit) {
     fun m(w: Int) = if (wide) Modifier.weight(1f) else Modifier.width(w.dp)
     Btn(HW.T.rew, false, z, m(38), h = h) { Native.setBar(0); st.bar = 0 }
-    Btn(HW.T.play, st.playing, z, m(48), HW.C.playGreen, h) { st.playing = true; Native.setPlaying(true) }
+    Btn(HW.T.play, st.playing, z, m(48), HW.C.playGreen, h, fill = true) { st.playing = true; Native.setPlaying(true) }
     Btn(HW.T.stop, false, z, m(44), h = h) { st.playing = false; Native.setPlaying(false) }
     Btn(HW.T.ff, false, z, m(34), h = h) { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
     Btn(HW.T.rec, false, z, m(40), HW.C.recRed, h) { onExport() }
@@ -287,7 +287,7 @@ private fun ExportDialog(st: Studio, onClose: () -> Unit) {
     HwDialog("WAV-EXPORT", { if (!busy) onClose() }, {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             DText("Takte:")
-            for (n in listOf(1, 2, 4, 8, 16)) Btn("$n", bars == n, HW.Transport, Modifier.width(38.dp), HW.C.keyActive, 30.dp) { if (!busy) bars = n }
+            for (n in listOf(1, 2, 4, 8, 16)) Btn("$n", bars == n, HW.Transport, Modifier.width(38.dp), HW.C.keyActive, 30.dp, fill = true) { if (!busy) bars = n }
         }
         DText(status)
     }) {

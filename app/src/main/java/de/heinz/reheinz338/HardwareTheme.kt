@@ -100,6 +100,16 @@ object HW {
         // PCF-Balken
         val pcfBar = Color(0xFFFFB020)
         val pcfBarBg = Color(0xFF2B2F35)
+        // Plastik: Kanten, Schaechte, Maserung, Schrauben
+        val bevelLight = Color(0x55FFFFFF)
+        val bevelShadow = Color(0xCC000000)
+        val shaft = Color(0xFF14161A)
+        val wellFill = Color(0xFF1A1C20)
+        val grainLight = Color(0x0EFFFFFF)
+        val grainDark = Color(0x0E000000)
+        val screwTop = Color(0xFFB8BDC3)
+        val screwBottom = Color(0xFF6A7078)
+        val screwSlot = Color(0xFF22262A)
         // Dialoge / Zoom-Panel
         val scrim = Color(0xAA000000)
         val dialogText = Color(0xFFE8E4DA)
@@ -226,12 +236,23 @@ object HW {
         const val wallFxDp = 150f           // Breite des FX-Blocks in der Wand
         const val wallKnobDp = 20f          // Mini-Regler in der Wand
         const val railWidthDp = 84f         // Rack-Leiste im FOKUS Querformat
+        const val silkscreenTextSize = 8.5f // Siebdruck-Beschriftung (sp)
+        const val silkLetterSpacing = 0.5f  // Sperrung der Beschriftung (sp)
+        const val silkLineDp = 0.8f         // Siebdruck-Trennlinien
+        const val buttonInsetPadding = 2f   // Rand zwischen Taster und dunklem Schacht (dp)
+        const val ledDotSize = 3.5f         // Status-LED-Punkt im Taster (dp)
+        const val wellEdgeDp = 1f           // Kante der eingelassenen Wannen (dp)
+        const val screwDp = 5.2f            // Durchmesser der Schlitzschrauben (dp)
+        const val grainStepDp = 3f          // Abstand der Buerstenstruktur (dp)
+        const val knobGloss = 0.35f         // Anteil Weiss im Metallglanz der Regler
+        const val knobShadowDx = 2f         // Schlagschatten Regler (dp)
+        const val knobShadowDy = 3f
     }
 
     // ---------------------------------------------------------------- Schriftgroessen (sp) und Masse
     object S {
         const val label = 8          // Reglerbeschriftung
-        const val labelBig = 10
+        const val labelBig = 10f
         const val title = 10         // Titelbalken
         const val key = 9            // Tastertext
         const val keySmall = 8

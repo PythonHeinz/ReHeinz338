@@ -31,7 +31,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -48,8 +53,56 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Gebuerstete Gehaeuseflaeche einer Zone mit dunkler Stahlkante. */
-fun Modifier.zoneBg(z: Zone): Modifier =
-    this.background(HW.brushedBrush(z)).border(HW.G.bevelWidthDp.dp, HW.C.steelFrame)
+fun Modifier.zoneBg(z: Zone): Modifier = this.drawBehind {
+    drawRect(HW.brushedBrush(z))
+    val step = HW.G.grainStepDp.dp.toPx()
+    var y = 0f
+    var k = 0
+    while (y < size.height) {
+        drawLine(if (k % 2 == 0) HW.C.grainLight else HW.C.grainDark, Offset(0f, y), Offset(size.width, y), 1f)
+        y += step
+        k++
+    }
+}
+
+/** Eingelassene Wanne: dunkler Boden, dunkle Kante oben/links, feine Lichtkante unten/rechts. */
+fun Modifier.well(fill: Color = HW.C.wellFill, r: Dp = 2.dp): Modifier = this.drawBehind {
+    val rp = r.toPx()
+    val w = HW.G.wellEdgeDp.dp.toPx()
+    drawRoundRect(fill, cornerRadius = CornerRadius(rp))
+    drawLine(HW.C.bevelShadow, Offset(rp, w / 2), Offset(size.width, w / 2), w)
+    drawLine(HW.C.bevelShadow, Offset(w / 2, rp), Offset(w / 2, size.height), w)
+    drawLine(HW.C.bevelLight, Offset(0f, size.height - w / 2), Offset(size.width, size.height - w / 2), w)
+    drawLine(HW.C.bevelLight, Offset(size.width - w / 2, 0f), Offset(size.width - w / 2, size.height), w)
+}
+
+/** Vier Schlitzschrauben in den Ecken (ueber dem Inhalt gezeichnet). */
+fun Modifier.screws(): Modifier = this.drawWithContent {
+    drawContent()
+    val r = HW.G.screwDp.dp.toPx() / 2f
+    val inset = r + 3.dp.toPx()
+    val pts = listOf(Offset(inset, inset), Offset(size.width - inset, inset), Offset(inset, size.height - inset), Offset(size.width - inset, size.height - inset))
+    val angles = doubleArrayOf(20.0, -35.0, 60.0, -10.0)
+    for ((i, p) in pts.withIndex()) {
+        drawCircle(HW.C.knobShadow, r + 0.8f, Offset(p.x + 0.8f, p.y + 1.2f))
+        drawCircle(Brush.verticalGradient(listOf(HW.C.screwTop, HW.C.screwBottom), p.y - r, p.y + r), r, p)
+        val a = Math.toRadians(angles[i])
+        val dx = (r * 0.8f * cos(a)).toFloat(); val dy = (r * 0.8f * sin(a)).toFloat()
+        drawLine(HW.C.screwSlot, Offset(p.x - dx, p.y - dy), Offset(p.x + dx, p.y + dy), 1.2f, StrokeCap.Round)
+    }
+}
+
+/** Feine Siebdruck-Trennlinie innerhalb einer Frontplatte. */
+@Composable
+fun Silk(z: Zone) {
+    Box(Modifier.fillMaxWidth().height(HW.G.silkLineDp.dp).background(z.label.copy(alpha = 0.5f)))
+}
+
+@Composable
+fun LedDot(on: Boolean, color: Color) {
+    val s = HW.G.ledDotSize.dp
+    Box(Modifier.size(s).background(if (on) color else HW.C.ledOffDark, CircleShape))
+}
 
 /** Holzwange mit Maserung. */
 @Composable
@@ -68,15 +121,15 @@ fun WoodCheek(width: Dp) {
 }
 
 @Composable
-fun Label(text: String, color: Color, size: Int = HW.S.label, modifier: Modifier = Modifier) {
-    Text(text, color = color, fontSize = (size * HW.G.fontScale).sp, textAlign = TextAlign.Center, maxLines = 1, modifier = modifier)
+fun Label(text: String, color: Color, size: Float = HW.G.silkscreenTextSize, modifier: Modifier = Modifier) {
+    Text(text, color = color, fontSize = (size * HW.G.fontScale).sp, letterSpacing = HW.G.silkLetterSpacing.sp, textAlign = TextAlign.Center, maxLines = 1, modifier = modifier)
 }
 
 /** Titelbalken (PATTERN, MIX, PCF ...) mit optionaler Status-LED rechts. */
 @Composable
-fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boolean? = null) {
+fun TitleBar(text: String, color: Color, modifier: Modifier = Modifier, led: Boolean? = null, inset: Dp = 4.dp) {
     Row(
-        modifier.fillMaxWidth().height(HW.S.titleBar).background(color).padding(horizontal = 4.dp),
+        modifier.fillMaxWidth().height(HW.S.titleBar).background(color).padding(start = inset, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(text, color = HW.C.titleText, fontSize = (HW.S.title * HW.G.fontScale).sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
@@ -125,8 +178,11 @@ fun Knob(label: String, value: Float, def: Float, size: Dp, zone: Zone, style: K
                 drawLine(zone.tick, Offset(c.x + outer * 0.84f * ca, c.y + outer * 0.84f * sa), Offset(c.x + outer * ca, c.y + outer * sa), 1.2f)
             }
             val (top, bot) = knobColors(style)
-            drawCircle(HW.C.knobShadow, r + 1.5f, Offset(c.x, c.y + 1.5f))
-            drawCircle(Brush.verticalGradient(listOf(top, bot), c.y - r, c.y + r), r, c)
+            val dx = HW.G.knobShadowDx.dp.toPx(); val dy = HW.G.knobShadowDy.dp.toPx()
+            drawCircle(HW.C.knobShadow.copy(alpha = 0.22f), r + 3f, Offset(c.x + dx, c.y + dy))
+            drawCircle(HW.C.knobShadow.copy(alpha = 0.35f), r + 1.2f, Offset(c.x + dx * 0.6f, c.y + dy * 0.6f))
+            val hi = lerp(top, Color.White, HW.G.knobGloss)
+            drawCircle(Brush.radialGradient(listOf(hi, top, bot), Offset(c.x - r * 0.3f, c.y - r * 0.35f), r * 1.5f), r, c)
             drawCircle(HW.C.steelShadow, r, c, style = Stroke(1f))
             val a = Math.toRadians(135.0 + 270.0 * v)
             val p0 = Offset(c.x + r * 0.2f * cos(a).toFloat(), c.y + r * 0.2f * sin(a).toFloat())
@@ -149,8 +205,7 @@ private val SEG = mapOf(
 fun SevenSeg(text: String, height: Dp) {
     val cell = height * 0.6f
     Canvas(
-        Modifier.width(cell * text.length + 6.dp).height(height + 6.dp)
-            .background(HW.C.ledWell, RoundedCornerShape(2.dp)).border(1.dp, HW.C.steelShadow, RoundedCornerShape(2.dp))
+        Modifier.width(cell * text.length + 6.dp).height(height + 6.dp).well(HW.C.ledWell)
     ) {
         val pad = 3.dp.toPx()
         val cw = (this.size.width - 2 * pad) / text.length
@@ -179,18 +234,23 @@ fun SevenSeg(text: String, height: Dp) {
     }
 }
 
-/** Metalltaster; leuchtet im 'on'-Zustand in der uebergebenen LED-Farbe. */
+/** Kompakter 3D-Taster in dunklem Schacht. Zustand 'on' = gedrueckt + LED-Punkt in 'onColor'; fill = Taster ganz einfaerben (Reiter, Auswahl). */
 @Composable
-fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, onColor: Color = HW.C.keyActive, h: Dp = HW.S.keyHeight, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(3.dp)
-    Box(
-        (if (h.isSpecified) modifier.height(h) else modifier)
-            .background(if (on) Brush.verticalGradient(listOf(onColor, onColor)) else HW.keyBrush(zone), shape)
-            .border(HW.G.bevelWidthDp.dp, HW.C.keyBorder, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp),
-        contentAlignment = Alignment.Center
-    ) { Text(text, color = if (on) HW.C.titleText else zone.keyText, fontSize = (HW.S.key * HW.G.fontScale).sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, onColor: Color = HW.C.keyActive, h: Dp = HW.S.keyHeight, fill: Boolean = false, onClick: () -> Unit) {
+    val inset = HW.G.buttonInsetPadding.dp
+    val outer = if (h.isSpecified) modifier.height(h) else modifier
+    Box(outer.background(HW.C.shaft, RoundedCornerShape(3.dp)).clickable(onClick = onClick).padding(inset)) {
+        val keyShape = RoundedCornerShape(2.dp)
+        Box(
+            Modifier.fillMaxSize()
+                .background(if (fill && on) Brush.verticalGradient(listOf(onColor, onColor)) else HW.keyBrush(zone, on), keyShape)
+                .border(HW.G.bevelWidthDp.dp, if (on) HW.C.bevelShadow else HW.C.bevelLight, keyShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text, color = if (fill && on) HW.C.titleText else zone.keyText, fontSize = (HW.S.key * HW.G.fontScale).sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 3.dp))
+            if (!fill) Box(Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 2.dp)) { LedDot(on, onColor) }
+        }
+    }
 }
 
 /** Gummi-Schritttaster. 'offColor'/'onColor' kommen aus dem Theme der aufrufenden Zone. */
@@ -265,7 +325,7 @@ fun Fader(label: String, value: Float, def: Float, zone: Zone, modifier: Modifie
 /** Stereo-Spitzenanzeige: zwei senkrechte Balken. */
 @Composable
 fun Meter(l: Float, r: Float, modifier: Modifier) {
-    Canvas(modifier.background(HW.C.meterBg, RoundedCornerShape(2.dp))) {
+    Canvas(modifier.well(HW.C.meterBg)) {
         val w = this.size.width / 2f
         fun bar(i: Int, v: Float) {
             val h = this.size.height * v.coerceIn(0f, 1f)
@@ -279,7 +339,7 @@ fun Meter(l: Float, r: Float, modifier: Modifier) {
 /** Gain-Reduction-LED-Kette (waagerecht, 10 LEDs, 2 dB je LED). */
 @Composable
 fun GrChain(gr: Float, modifier: Modifier) {
-    Canvas(modifier.background(HW.C.meterBg, RoundedCornerShape(2.dp))) {
+    Canvas(modifier.well(HW.C.meterBg)) {
         val n = 10
         val w = this.size.width / n
         for (i in 0 until n) {
@@ -304,7 +364,7 @@ fun Piano(baseNote: Int, whites: Int, active: Int, modifier: Modifier, onKey: (I
     val cb by rememberUpdatedState(onKey)
     fun whiteNote(i: Int) = baseNote + (i / 7) * 12 + WHITE_SEMI[i % 7]
     Canvas(
-        modifier.background(HW.C.pianoWell).pointerInput(baseNote, whites) {
+        modifier.well(HW.C.pianoWell).padding(2.dp).pointerInput(baseNote, whites) {
             detectTapGestures { o ->
                 val w = size.width / whites.toFloat()
                 var hit = -1

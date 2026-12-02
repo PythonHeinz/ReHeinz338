@@ -30,7 +30,7 @@ private fun zoomZone(z: Zoom) = when (z) { Zoom.BASS_A, Zoom.BASS_B -> HW.Bass; 
 private fun zoomName(z: Zoom) = HW.T.tabs[z.ordinal]
 private fun zoomColor(z: Zoom) = when (z) { Zoom.FX -> HW.C.fxTitle; Zoom.DRUM_2 -> HW.C.drum2Head; else -> HW.C.steelFrame }
 
-private fun sp(v: Int) = (v * HW.G.fontScale).sp
+private fun sp(v: Float) = (v * HW.G.fontScale).sp
 
 /** WAND (Querformat): die ganze Maschine auf einem Bildschirm. Pattern-Wahl und Mix direkt bedienbar,
  *  Regler- und FX-Bereiche oeffnen per Tipp ein vergroessertes Zoom-Panel. */
@@ -115,14 +115,14 @@ private fun WallRackContent(st: Studio, r: Int) {
                 val vals = remember(st.rev, st.zoom) { FloatArray(6) { Native.getBassParam(r, ids[it]) } }
                 for (i in 0 until 6) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     MiniKnob(vals[i], kd, z)
-                    Text(HW.T.bassKnobs[i], color = z.label, fontSize = sp(7), maxLines = 1)
+                    Text(HW.T.bassKnobs[i], color = z.label, fontSize = sp(7f), maxLines = 1)
                 }
             } else {
                 val m = r - 2
                 val vals = remember(st.rev, st.zoom) { FloatArray(11) { Native.getDrumParam(m, it, 0) } }
                 for (i in 0 until 11) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     MiniKnob(vals[i], kd, z)
-                    Text(HW.T.drumNames[i], color = z.label, fontSize = sp(7), maxLines = 1)
+                    Text(HW.T.drumNames[i], color = z.label, fontSize = sp(7f), maxLines = 1)
                 }
             }
         }
@@ -167,23 +167,23 @@ private fun WallFx(st: Studio) {
             Meter(st.meterL, st.meterR, Modifier.width(26.dp).height(34.dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 MiniKnob(info.third.second, kd, z)
-                Text(HW.T.vol, color = z.label, fontSize = sp(7))
+                Text(HW.T.vol, color = z.label, fontSize = sp(7f))
             }
         }
         GrChain(st.gr, Modifier.fillMaxWidth().height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (i in 0 until 2) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Led(info.first[i] > 0.5f, HW.C.ledGreen, 6.dp); Text(names[i], color = z.label, fontSize = sp(8))
+                    Led(info.first[i] > 0.5f, HW.C.ledGreen, 6.dp); Text(names[i], color = z.label, fontSize = sp(8f))
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (i in 2 until 4) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Led(info.first[i] > 0.5f, HW.C.ledGreen, 6.dp); Text(names[i], color = z.label, fontSize = sp(8))
+                    Led(info.first[i] > 0.5f, HW.C.ledGreen, 6.dp); Text(names[i], color = z.label, fontSize = sp(8f))
                 }
             }
         }
-        Text("PCF ${info.third.first + 1}", color = z.label, fontSize = sp(8))
+        Text("PCF ${info.third.first + 1}", color = z.label, fontSize = sp(8f))
         Canvas(Modifier.fillMaxWidth().weight(1f).background(HW.C.pcfBarBg)) {
             val bw = size.width / 16f
             for (s in 0 until 16) {
@@ -216,7 +216,7 @@ private fun ZoomOverlay(st: Studio, z: Zoom, rects: HashMap<Zoom, Rect>, areaPos
         ) {
             Row(Modifier.fillMaxWidth().background(zoomColor(z)).padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Spacer(Modifier.weight(1f))
-                for (t in Zoom.values()) Btn(zoomName(t), t == z, HW.Transport, Modifier.width(54.dp), HW.C.keyActive, 22.dp) { st.zoom = t }
+                for (t in Zoom.values()) Btn(zoomName(t), t == z, HW.Transport, Modifier.width(54.dp), HW.C.keyActive, 22.dp, fill = true) { st.zoom = t }
                 Btn(HW.T.close, false, HW.Transport, Modifier.width(30.dp), h = 22.dp) { st.zoom = null }
             }
             Column(Modifier.padding(6.dp).then(if (z == Zoom.FX) Modifier.weight(1f) else Modifier)) {

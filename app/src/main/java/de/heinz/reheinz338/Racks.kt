@@ -63,12 +63,13 @@ fun PatternColumn(st: Studio, rack: Int, portrait: Boolean, modifier: Modifier) 
     val bank = sel / 8
     val len = Native.stepLen(rack)
     Column(modifier.zoneBg(z), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        TitleBar(HW.T.pattern, HW.C.patternTitle, led = st.playing)
-        Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        TitleBar(HW.T.pattern, HW.C.patternTitle, led = st.playing, inset = 14.dp)
+        Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             HRow(4.dp) {
                 SevenSeg("${"ABCD"[bank]}${sel % 8 + 1}", d.seg)
                 Label(HW.T.rackNames[rack], z.label, HW.S.labelBig)
             }
+            Silk(z)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (b in 0 until 4) Btn("ABCD"[b].toString(), bank == b, z, Modifier.weight(1f), h = d.keyH) { Native.selectPattern(rack, b * 8 + sel % 8); st.bump() }
             }
@@ -88,6 +89,7 @@ fun PatternColumn(st: Studio, rack: Int, portrait: Boolean, modifier: Modifier) 
                 Btn(HW.T.clr, false, z, Modifier.weight(1f), h = d.keyH) { Native.clearPattern(rack); st.bump() }
                 Btn(HW.T.copy, copyMode, z, Modifier.weight(1f), HW.C.ledRed, d.keyH) { copyMode = !copyMode }
             }
+            Silk(z)
             Label(HW.T.steps, z.label)
             HRow(2.dp) {
                 Btn("-", false, z, Modifier.width(22.dp), h = d.keyH) { Native.setStepLen(rack, len - 1); st.bump() }
@@ -111,7 +113,7 @@ fun MixStrip(st: Studio, ch: Int, portrait: Boolean, modifier: Modifier) {
     val comp = Native.getCompSend(ch)
     Column(modifier.zoneBg(z), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         TitleBar(HW.T.mix, HW.C.mixTitle)
-        Column(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 9.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Fader(HW.T.mix, Native.getGain(ch), 0.8f, z, Modifier.height(d.fader)) { Native.setGain(ch, it) }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -119,6 +121,7 @@ fun MixStrip(st: Studio, ch: Int, portrait: Boolean, modifier: Modifier) {
                     Knob(HW.T.delaySend, Native.getDelaySend(ch), 0f, d.knob, z) { Native.setDelaySend(ch, it) }
                 }
             }
+            Silk(z)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 Btn(HW.T.mute, mute, z, Modifier.weight(1f), HW.C.ledRed, d.keyH) { Native.setMute(ch, !mute); st.bump() }
                 Btn(HW.T.solo, solo, z, Modifier.weight(1f), HW.C.ledGreen, d.keyH) { Native.setSolo(ch, !solo); st.bump() }
@@ -138,27 +141,33 @@ fun MixStrip(st: Studio, ch: Int, portrait: Boolean, modifier: Modifier) {
     }
 }
 
-/** Rack: Querformat PATTERN | Inhalt | MIX nebeneinander, Hochformat PATTERN und MIX oben, Inhalt darunter. Fuellt immer die ganze Hoehe. */
+/** Rack als durchgehende Frontplatte: PATTERN | Inhalt | MIX (Querformat) bzw. PATTERN und MIX oben, Inhalt darunter (Hochformat).
+ *  Trennung nur ueber feine Linien, vier Schrauben in den Ecken. */
 @Composable
 private fun RackFrame(st: Studio, rack: Int, portrait: Boolean, zone: Zone, name: String, nameColor: Color, content: @Composable ColumnScope.() -> Unit) {
     val body: @Composable (Modifier) -> Unit = { m ->
         Column(m.zoneBg(zone), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             TitleBar(name, nameColor)
-            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+            Column(Modifier.weight(1f).fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 9.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
         }
     }
+    val frame = Modifier.fillMaxSize().background(HW.C.steelShadow).padding(1.dp).screws()
     if (portrait) {
-        Column(Modifier.fillMaxSize().background(HW.C.steelFrame), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(frame) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 PatternColumn(st, rack, true, Modifier.weight(1f).fillMaxHeight())
+                Box(Modifier.width(1.dp).fillMaxHeight().background(HW.C.steelShadow))
                 MixStrip(st, rack, true, Modifier.weight(1f).fillMaxHeight())
             }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(HW.C.steelShadow))
             body(Modifier.fillMaxWidth().weight(1f))
         }
     } else {
-        Row(Modifier.fillMaxSize().background(HW.C.steelFrame), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(frame) {
             PatternColumn(st, rack, false, Modifier.width(HW.S.patternWidth).fillMaxHeight())
+            Box(Modifier.width(1.dp).fillMaxHeight().background(HW.C.steelShadow))
             body(Modifier.weight(1f).fillMaxHeight())
+            Box(Modifier.width(1.dp).fillMaxHeight().background(HW.C.steelShadow))
             MixStrip(st, rack, false, Modifier.width(HW.S.mixWidth).fillMaxHeight())
         }
     }
@@ -168,7 +177,7 @@ private fun RackFrame(st: Studio, rack: Int, portrait: Boolean, zone: Zone, name
 @Composable
 private fun StepGrid(rows: Int, padH: Dp?, modifier: Modifier = Modifier, cell: @Composable RowScope.(Int) -> Unit) {
     val per = 16 / rows
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(modifier.well().padding(2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         for (r in 0 until rows) {
             val rm = if (padH != null) Modifier.height(padH) else Modifier.weight(1f)
             Row(rm.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -195,6 +204,7 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
                 if (sel == s) put(x.copy(gate = !x.gate)) else sel = s
             }
         }
+        Silk(z)
         HRow(3.dp) {
             Label(HW.T.editStep, z.label)
             SevenSeg("%02d".format(sel + 1), d.seg)
@@ -209,11 +219,13 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
             Btn(HW.T.up, false, z, Modifier.weight(1f), h = d.keyH) { base = (base + 12).coerceAtMost(60) }
             Btn(HW.T.clear, false, z, Modifier.weight(1f), h = d.keyH) { put(BassStep(false, false, false, cur.note)) }
         }
+        Silk(z)
         Piano(base, d.whites, if (cur.gate) cur.note else -1, Modifier.fillMaxWidth().weight(1f).heightIn(min = 48.dp)) { n ->
             put(cur.copy(gate = true, note = n.coerceIn(12, 96)))
             Native.previewBass(b, n)
             sel = (sel + 1) % 16
         }
+        Silk(z)
         BassKnobs(b, d.knob, z)
     }
 }
@@ -258,6 +270,7 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
                 Pad(on, cursor == s, false, "", HW.C.d2Pad, HW.C.d2Pad, Modifier.weight(1f).fillMaxHeight(), led = true) { toggle() }
             }
         }
+        Silk(z)
         Label(HW.T.acc, z.label)
         StepGrid(1, if (portrait) 26.dp else 18.dp) { s ->
             Pad(Native.getDrumAccent(machine, s), cursor == s, false, "", HW.C.d1PadOff, HW.C.ledAmber, Modifier.weight(1f).fillMaxHeight()) {
@@ -265,6 +278,7 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
                 st.bump()
             }
         }
+        Silk(z)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             Label(HW.T.drumLongNames[voice], z.label, HW.S.labelBig)
             key(voice) {
@@ -355,7 +369,7 @@ fun FxPcf(d: Dim) {
             for (i in 0 until 4) Fader(HW.T.pcfFaders[i], Native.getFx(ids[i]), defs[i], z, Modifier.height(d.fader * 0.9f)) { Native.setFx(ids[i], it) }
         }
         key(pat) {
-            Row(Modifier.fillMaxWidth().height(d.bars), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.fillMaxWidth().height(d.bars).well().padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (s in 0 until 16) BarSlider(Native.getPcfStep(s), Modifier.weight(1f).fillMaxHeight()) { Native.setPcfStep(s, it) }
             }
         }
