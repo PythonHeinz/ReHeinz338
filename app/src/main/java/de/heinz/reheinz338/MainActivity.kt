@@ -196,13 +196,14 @@ private fun SysKey(label: String, on: Boolean, w: Dp, onClick: () -> Unit) {
 private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, onUpdate: () -> Unit, onExport: () -> Unit) {
     val z = HW.Transport
     val h = 32.dp
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     fun applyLoop() { Native.setLoop(st.loopOn, st.loopStart, st.loopLen) }
     val kw = if (portrait) 22.dp else 24.dp
     val fShuffle: @Composable () -> Unit = { HFader(HW.T.shuffle, st.shuffle, 0f, z) { st.shuffle = it; Native.setShuffle(it) } }
     val fTempo: @Composable () -> Unit = {
         Stepper(HW.T.tempo, "%03d".format(st.bpm.toInt()), z,
-            { st.bpm = (st.bpm - 1f).coerceAtLeast(60f); Native.setBpm(st.bpm) },
-            { st.bpm = (st.bpm + 1f).coerceAtMost(180f); Native.setBpm(st.bpm) })
+            { st.bpm = (st.bpm - 1f).coerceAtLeast(20f); Native.setBpm(st.bpm) },
+            { st.bpm = (st.bpm + 1f).coerceAtMost(500f); Native.setBpm(st.bpm) })
     }
     val fMode: @Composable () -> Unit = {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -218,10 +219,17 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
     val fKeys: @Composable () -> Unit = {
         Row(Modifier.background(HW.C.shaft, RoundedCornerShape(4.dp)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
             TransportKey(TKind.PLAY, z, Modifier.width(if (portrait) 26.dp else 28.dp), h) { st.playing = true; Native.setPlaying(true) }
-            TransportKey(TKind.REW, z, Modifier.width(kw), h) { Native.setBar(0); st.bar = 0 }
-            TransportKey(TKind.STOP, z, Modifier.width(kw), h) { st.playing = false; Native.setPlaying(false) }
-            TransportKey(TKind.FF, z, Modifier.width(kw), h) { val n = (st.bar + 1).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
-            TransportKey(TKind.REC, z, Modifier.width(kw), h) { onExport() }
+            // Wie ReBirth: Rewind / Vorlauf springen im Song um 10 Takte; Stop: 1. Klick Stopp, 2. Klick zum Loop-Start, 3. Klick zu Takt 1
+            TransportKey(TKind.REW, z, Modifier.width(kw), h) { if (!st.songMode) return@TransportKey; val n = (st.bar - 10).coerceAtLeast(0); Native.setBar(n); st.bar = n }
+            TransportKey(TKind.STOP, z, Modifier.width(kw), h) {
+                if (st.playing) { st.playing = false; Native.setPlaying(false) }
+                else if (st.songMode) {
+                    val n = if (st.bar > st.loopStart) st.loopStart else 0
+                    Native.setBar(n); st.bar = n
+                }
+            }
+            TransportKey(TKind.FF, z, Modifier.width(kw), h) { if (!st.songMode) return@TransportKey; val n = (st.bar + 10).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
+            TransportKey(TKind.REC, z, Modifier.width(kw), h) { android.widget.Toast.makeText(ctx, HW.T.recSoon, android.widget.Toast.LENGTH_SHORT).show() }
         }
     }
     val fBar: @Composable () -> Unit = {
@@ -287,6 +295,7 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
                 SysKey(HW.T.setMods, st.showSet, 56.dp) { st.showSet = true }
                 SysKey(HW.T.wall, st.wall, 56.dp) { onToggleWall() }
                 SysKey(HW.T.update, false, 56.dp) { onUpdate() }
+                SysKey(HW.T.wavExp, false, 56.dp) { onExport() }
                 Spacer(Modifier.weight(1f))
                 MiniStereoLeds(st.meterL, st.meterR, Modifier.width(30.dp).height(30.dp))
             }

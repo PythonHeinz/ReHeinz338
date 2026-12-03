@@ -220,10 +220,10 @@ int main(int argc, char** argv) {
         std::printf("   rms alle=%.4f stumm=%.4f solo909=%.4f\n", all, muted, solo);
         CHECK(muted < 1e-6, "Alle Kanaele stumm = Stille");
         CHECK(solo > 1e-4 && solo < all, "Solo: nur ein Kanal hoerbar");
-        const double pcfAll = rmsOf([](rh::Engine& e) { e.fx().set(rh::FX_PCF_ON, 1); e.fx().set(rh::FX_PCF_FREQ, 0.f); e.fx().set(rh::FX_PCF_MIX, 1.f); });
-        const double pcfNone = rmsOf([](rh::Engine& e) { e.fx().set(rh::FX_PCF_ON, 1); e.fx().set(rh::FX_PCF_FREQ, 0.f); e.fx().set(rh::FX_PCF_MIX, 1.f); for (int c = 0; c < 4; ++c) e.setPcfSend(c, false); });
+        const double pcfAll = rmsOf([](rh::Engine& e) { e.fx().set(rh::FX_PCF_ON, 1); e.fx().set(rh::FX_PCF_FREQ, 0.f); e.fx().set(rh::FX_PCF_DEPTH, 0.f); e.fx().set(rh::FX_PCF_DECAY, 0.4f); e.setPcfSend(3, true); });
+        const double pcfNone = rmsOf([](rh::Engine& e) { e.fx().set(rh::FX_PCF_ON, 1); e.fx().set(rh::FX_PCF_FREQ, 0.f); e.fx().set(rh::FX_PCF_DEPTH, 0.f); e.fx().set(rh::FX_PCF_DECAY, 0.4f); for (int c = 0; c < 4; ++c) e.setPcfSend(c, false); });
         std::printf("   rms pcf alle=%.4f pcf keiner=%.4f ohne=%.4f\n", pcfAll, pcfNone, all);
-        CHECK(pcfAll < all * 0.9 && std::fabs(pcfNone - all) < all * 0.01, "PCF-Send: ohne Send bleibt der Kanal unberuehrt");
+        CHECK(pcfAll < all * 0.995 && std::fabs(pcfNone - all) < all * 0.01, "PCF-Send: nur das gewaehlte Rack wird gefiltert, ohne Send bleibt alles unberuehrt");
     }
     {
         // 10) Aufnahme: genau N Takte ab Taktanfang, Laenge = N * 16 Schritte, Inhalt nicht stumm
@@ -407,6 +407,54 @@ int main(int argc, char** argv) {
             CHECK(fin && pk > 0.01f, mode == 0 ? "909 Ride klingt" : (mode == 1 ? "909 Flam klingt endlich" : "909 TONE/SNAP klingt"));
         }
     }
+    // 16) ReBirth-Regeln: PCF nur ein Rack, Kompressor nur ein Rack oder Master, Tempo 20-500, Delay bis 32 Schritte, 54 PCF-Muster
+    {
+        rh::Engine e(48000.f);
+        e.setPcfSend(1, true); e.setPcfSend(3, true);
+        int n = 0; for (int c = 0; c < 4; ++c) n += e.pcfSend(c) ? 1 : 0;
+        CHECK(n == 1 && e.pcfSend(3) && !e.pcfSend(1), "PCF: Einschalten an einem Rack schaltet die anderen aus");
+        e.setPcfSend(3, false);
+        n = 0; for (int c = 0; c < 4; ++c) n += e.pcfSend(c) ? 1 : 0;
+        CHECK(n == 0, "PCF: fuer alle Racks aus ist erlaubt");
+        e.setCompSend(0, true); e.setCompSend(2, true);
+        n = 0; for (int c = 0; c < 4; ++c) n += e.compSend(c) ? 1 : 0;
+        CHECK(n == 1 && e.compSend(2) && !e.compMaster(), "Comp: ein Rack, der Master ist dann aus");
+        e.setCompMaster(true);
+        n = 0; for (int c = 0; c < 4; ++c) n += e.compSend(c) ? 1 : 0;
+        CHECK(n == 0 && e.compMaster(), "Comp: Master nimmt dem Rack den Kompressor weg");
+        e.setBpm(5); CHECK(e.bpm() == 20.f, "Tempo: Untergrenze 20");
+        e.setBpm(900); CHECK(e.bpm() == 500.f, "Tempo: Obergrenze 500");
+        e.fx().set(rh::FX_DLY_TIME, 1.f);
+        CHECK(e.fx().delaySteps() == 32, "Delay: laengste Einstellung 32 Schritte");
+        e.fx().set(rh::FX_DLY_TIME, 0.f);
+        CHECK(e.fx().delaySteps() == 1, "Delay: kuerzeste Einstellung 1 Schritt");
+        const rh::PcfPat* t = rh::pcfPatterns();
+        CHECK(rh::kPcfPatterns == 54 && t[0].number == 0 && t[45].number == 45 && t[46].number == 47 && t[53].number == 54, "PCF: 54 Muster, Nummern 0-45 und 47-54");
+        bool distinct = true, lens = true;
+        for (int i = 0; i < rh::kPcfPatterns; ++i) {
+            const int li = int(std::char_traits<char>::length(t[i].v));
+            lens = lens && li >= 1 && li <= 32;
+            for (int j = i + 1; j < rh::kPcfPatterns; ++j)
+                if (t[i].res == t[j].res && std::string(t[i].v) == t[j].v) distinct = false;
+        }
+        CHECK(distinct && lens, "PCF: alle Muster verschieden, Laenge 1-32");
+        CHECK(std::char_traits<char>::length(t[3].v) == 12 && std::char_traits<char>::length(t[40].v) == 28 && t[40].res == 0, "PCF: Nr. 3 hat 12 Schritte, Nr. 40 ist ein 28-Schritt-32tel-Muster (laut Handbuch)");
+        // das gewaehlte Muster bestimmt wirklich den Klang: zwei verschiedene Muster -> verschiedene Ausgabe
+        auto render = [](int pat) {
+            rh::Engine q(48000.f);
+            q.fx().set(rh::FX_PCF_ON, 1); q.fx().set(rh::FX_PCF_FREQ, 0.2f); q.fx().set(rh::FX_PCF_DEPTH, 1.f); q.fx().set(rh::FX_PCF_RESO, 0.7f);
+            q.fx().setPcfPattern(pat);
+            q.setPcfSend(0, true); q.setPlaying(true);
+            std::vector<float> b(48000 * 2 * 2);
+            q.render(b.data(), 48000 * 2);
+            double s2 = 0; for (float v : b) s2 += double(v) * v;
+            return s2;
+        };
+        const double r0 = render(0), r9 = render(9), r5 = render(5);
+        std::printf("   PCF rms2: Muster0=%.2f Muster9=%.2f Muster5=%.2f\n", r0, r9, r5);
+        CHECK(std::fabs(r0 - r9) > 1.0 && std::fabs(r0 - r5) > 1.0, "PCF: verschiedene Muster klingen verschieden");
+    }
+
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;
 }

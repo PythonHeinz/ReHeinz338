@@ -150,13 +150,6 @@ JNIEXPORT jfloat JNICALL FN(getFx)(JNIEnv*, jobject, jint id) {
     auto* e = g.engine();
     return e ? e->fx().get(id) : 0.f;
 }
-JNIEXPORT void JNICALL FN(setPcfStep)(JNIEnv*, jobject, jint step, jfloat v) {
-    if (auto* e = g.engine()) e->fx().setPcfStep(step, v);
-}
-JNIEXPORT jfloat JNICALL FN(getPcfStep)(JNIEnv*, jobject, jint step) {
-    auto* e = g.engine();
-    return e ? e->fx().pcfStep(step) : 0.f;
-}
 JNIEXPORT jfloat JNICALL FN(meter)(JNIEnv*, jobject, jint ch) {
     auto* e = g.engine();
     return e ? (ch == 0 ? e->fx().meterL() : e->fx().meterR()) : 0.f;
@@ -261,6 +254,13 @@ JNIEXPORT jboolean JNICALL FN(getDistSend)(JNIEnv*, jobject, jint ch) {
     auto* e = g.engine();
     return e ? e->distSend(ch) : false;
 }
+JNIEXPORT void JNICALL FN(setCompMaster)(JNIEnv*, jobject, jboolean on) {
+    if (auto* e = g.engine()) e->setCompMaster(on);
+}
+JNIEXPORT jboolean JNICALL FN(getCompMaster)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->compMaster() : true;
+}
 JNIEXPORT void JNICALL FN(setCompSend)(JNIEnv*, jobject, jint ch, jboolean on) {
     if (auto* e = g.engine()) e->setCompSend(ch, on);
 }
@@ -274,6 +274,10 @@ JNIEXPORT jfloat JNICALL FN(gainReduction)(JNIEnv*, jobject) {
 }
 JNIEXPORT void JNICALL FN(setPcfPattern)(JNIEnv*, jobject, jint i) {
     if (auto* e = g.engine()) e->fx().setPcfPattern(i);
+}
+JNIEXPORT jint JNICALL FN(pcfNumber)(JNIEnv*, jobject) {
+    auto* e = g.engine();
+    return e ? e->fx().pcfNumber() : 0;
 }
 JNIEXPORT jint JNICALL FN(getPcfPattern)(JNIEnv*, jobject) {
     auto* e = g.engine();

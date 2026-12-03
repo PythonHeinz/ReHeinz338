@@ -4,27 +4,30 @@
 // Jeder Kanal hat eigenen Filter-/Kompressorzustand, die Einstellwerte sind gemeinsam.
 #pragma once
 #include <atomic>
+#include <cstdint>
+#include <cmath>
+#include <string>
 #include <vector>
 
 #include "dsp.h"
+#include "pcfpatterns.h"
 
 namespace rh {
 
 enum FxParam {
-    FX_PCF_ON = 0, FX_PCF_FREQ, FX_PCF_RESO, FX_PCF_DEPTH, FX_PCF_MIX,
+    FX_PCF_ON = 0, FX_PCF_FREQ, FX_PCF_RESO, FX_PCF_DEPTH, FX_PCF_DECAY,   // DECAY: Abklingzeit der Huellkurve (frueher MIX, jetzt wie im Original ohne Mischung)
     FX_DIST_ON, FX_DIST_DRIVE, FX_DIST_SHAPE, FX_DIST_MIX,
     FX_DLY_ON, FX_DLY_TIME, FX_DLY_FB, FX_DLY_MIX,
     FX_COMP_ON, FX_COMP_THR, FX_COMP_RATIO, FX_COMP_MAKEUP,
     FX_MASTER,
     FX_PCF_MODE,     // 0 = Tiefpass, 1 = Bandpass
-    FX_PCF_PATTERN,  // 0..1 -> Muster 1..24
+    FX_PCF_PATTERN,  // 0..1 -> Index 0..53 (Nummer 0-45, 47-54 laut Handbuch)
     FX_DLY_MODE,     // 0 = Schritte, 1 = Triolen (2/3 der Zeit)
     FX_DLY_PAN,      // Lage des Echos (0.5 = Mitte)
     FX_COUNT
 };
 
 constexpr int kFxChannels = 5;  // 4 Kanaele + Master (Index 4)
-constexpr int kPcfPatterns = 24;
 
 class EffectsRack {
 public:
@@ -32,7 +35,7 @@ public:
         sr_ = sampleRate;
         atk_ = std::exp(-1.f / (0.005f * sr_));
         rel_ = std::exp(-1.f / (0.12f * sr_));
-        delayLen_ = static_cast<int>(sr_ * 3.0f);
+        delayLen_ = static_cast<int>(sr_ * 8.0f);   // 32 Schritte bis herab zu etwa 60 bpm, darunter wird die Laenge begrenzt
         dl_.assign(delayLen_, 0.f);
         dr_.assign(delayLen_, 0.f);
         resetParams();
@@ -41,15 +44,14 @@ public:
     /** Alle Effekt-Parameter und PCF-Muster auf Werkseinstellung. */
     void resetParams() {
         const float def[FX_COUNT] = {
-            0.f, 0.5f, 0.4f, 0.5f, 0.6f,      // PCF aus
+            0.f, 0.5f, 0.4f, 0.5f, 0.4f,      // PCF aus
             0.f, 0.55f, 0.3f, 0.7f,           // Distortion aus
             0.f, 0.15f, 0.35f, 0.5f,          // Delay aus (Zeit 4 Schritte)
             1.f, 0.55f, 0.35f, 0.3f,          // Master-Kompressor an, mild
             0.85f,
             0.f, 0.f, 0.f, 0.5f};
         for (int i = 0; i < FX_COUNT; ++i) p_[i].store(def[i]);
-        for (int k = 0; k < kPcfPatterns; ++k)
-            for (int s = 0; s < 16; ++s) pcf_[k][s].store((s % 4 == 0) ? 0.9f : ((s % 2 == 0) ? 0.5f : 0.2f));
+        pcfEnv_ = 0.f; pcfLast_ = -1; sinceStep_ = 0.f; stepIdx_ = 0;
     }
 
     void set(int id, float v) {
@@ -60,27 +62,41 @@ public:
 
     int pcfPattern() const { return std::min(kPcfPatterns - 1, static_cast<int>(get(FX_PCF_PATTERN) * (kPcfPatterns - 1) + 0.5f)); }
     void setPcfPattern(int i) { set(FX_PCF_PATTERN, std::min(kPcfPatterns - 1, std::max(0, i)) / float(kPcfPatterns - 1)); }
-    void setPcfStep(int s, float v) {
-        if (s >= 0 && s < 16) pcf_[pcfPattern()][s].store(std::min(1.f, std::max(0.f, v)));
-    }
-    float pcfStep(int s) const { return pcf_[pcfPattern()][s & 15].load(); }
-    int delaySteps() const { return 1 + static_cast<int>(get(FX_DLY_TIME) * 15.f + 0.5f); }
+    /** Nummer des Musters laut Handbuch (0-45, 47-54). */
+    int pcfNumber() const { return pcfPatterns()[pcfPattern()].number; }
+    static constexpr int kDelayMaxSteps = 32;
+    int delaySteps() const { return 1 + static_cast<int>(get(FX_DLY_TIME) * (kDelayMaxSteps - 1) + 0.5f); }
 
     // ---- Audio-Thread ----
     void setTempo(float bpm) { stepSamples_ = sr_ * 60.f / (bpm * 4.f); }
-    void setStep(int s) { step_ = s & 15; }
+    /** Pro 16tel-Schritt des Sequencers aufgerufen; 'tick' zaehlt ab Start des Abspielens. */
+    void setStep(int64_t tick) { stepIdx_ = tick; sinceStep_ = 0.f; }
 
     float meterL() const { return meterL_.load(std::memory_order_relaxed); }
     float meterR() const { return meterR_.load(std::memory_order_relaxed); }
     // Pegelabsenkung aller aktiven Kompressoren in dB (positiv), Spitzenwert mit Abfall
     float gainReduction() const { return gr_.load(std::memory_order_relaxed); }
 
-    // einmal pro Sample: PCF-Koeffizienten
+    // einmal pro Sample: PCF-Hüllkurve und Koeffizienten
     void tick() {
-        if (get(FX_PCF_ON) <= 0.5f) return;
-        const float sv = pcf_[pcfPattern()][step_].load(std::memory_order_relaxed);
-        const float target = 90.f * std::exp2(get(FX_PCF_FREQ) * 6.f + (sv - 0.5f) * get(FX_PCF_DEPTH) * 8.f);
-        fc_ += (target - fc_) * 0.002f;
+        if (get(FX_PCF_ON) <= 0.5f) { sinceStep_ += 1.f; return; }
+        // Position im Muster in Sechzehnteln, Schritt = 32tel, 16tel oder 8tel je Muster
+        const PcfPat& pt = pcfPatterns()[pcfPattern()];
+        const int len = static_cast<int>(std::char_traits<char>::length(pt.v));
+        const float frac = std::min(0.999f, sinceStep_ / std::max(1.f, stepSamples_));
+        const float unit = pt.res == 0 ? 0.5f : (pt.res == 2 ? 2.f : 1.f);
+        const int idx = static_cast<int>((static_cast<float>(stepIdx_) + frac) / unit) % len;
+        const int key = pcfPattern() * 64 + idx;
+        if (key != pcfLast_) {
+            pcfLast_ = key;
+            const int d = pt.v[idx] - '0';
+            if (d > 0) pcfEnv_ = d / 9.f;   // Neustart der Huellkurve mit der Anschlagstaerke
+        }
+        sinceStep_ += 1.f;
+        const float dec = 0.03f * std::exp2(get(FX_PCF_DECAY) * 7.f);   // 30 ms ... 3,8 s
+        pcfEnv_ *= std::exp(-1.f / (sr_ * dec));
+        const float target = 90.f * std::exp2(get(FX_PCF_FREQ) * 6.f + pcfEnv_ * get(FX_PCF_DEPTH) * 6.5f);
+        fc_ += (target - fc_) * 0.004f;
         const float fcl = std::min(std::max(fc_, 40.f), sr_ * 0.4f);
         const float g = std::tan(kPi * fcl / sr_);
         const float k = 2.f - 1.9f * get(FX_PCF_RESO);
@@ -92,10 +108,9 @@ public:
 
     void pcf(int ch, float& l, float& r) {
         if (get(FX_PCF_ON) <= 0.5f) return;
-        const float mix = get(FX_PCF_MIX);
         const bool bp = get(FX_PCF_MODE) > 0.5f;
-        l = l + (svf(l, ch, 0, bp) - l) * mix;
-        r = r + (svf(r, ch, 1, bp) - r) * mix;
+        l = svf(l, ch, 0, bp);
+        r = svf(r, ch, 1, bp);
     }
 
     void dist(int ch, float& l, float& r) {
@@ -112,9 +127,10 @@ public:
         r = r + (toneR_[ch] - r) * mix;
     }
 
-    // Kompressor eines Kanals (ch 0..3) oder des Masters (ch 4, nur wenn FX_COMP_ON)
+    // Kompressor eines Kanals (ch 0..3) oder des Masters (ch 4); FX_COMP_ON ist der Bypass der ganzen Einheit.
+    // Welcher Kanal ihn nutzt, entscheidet die Engine (nur einer zur Zeit, oder der Master).
     void comp(int ch, float& l, float& r) {
-        if (ch == 4 && get(FX_COMP_ON) <= 0.5f) return;
+        if (get(FX_COMP_ON) <= 0.5f) return;
         const float thrDb = -36.f + get(FX_COMP_THR) * 36.f;
         const float ratio = 1.f + get(FX_COMP_RATIO) * 9.f;
         const float peak = std::max(std::fabs(l), std::fabs(r));
@@ -157,8 +173,8 @@ public:
     }
 
     // Master: Kompressor, Lautstaerke, weiche Begrenzung, Pegelanzeige
-    void master(float& l, float& r) {
-        comp(4, l, r);
+    void master(float& l, float& r, bool compOn) {
+        if (compOn) comp(4, l, r);
         const float m = get(FX_MASTER) * 1.15f;
         l = fastTanh(l * m);
         r = fastTanh(r * m);
@@ -199,7 +215,10 @@ private:
 
     float sr_ = 48000.f;
     std::atomic<float> p_[FX_COUNT];
-    std::atomic<float> pcf_[kPcfPatterns][16];
+    float pcfEnv_ = 0.f;
+    int pcfLast_ = -1;
+    float sinceStep_ = 0.f;
+    int64_t stepIdx_ = 0;
     std::atomic<float> meterL_{0.f}, meterR_{0.f}, gr_{0.f};
     float stepSamples_ = 6000.f;
     int step_ = 0;
@@ -208,7 +227,7 @@ private:
     float toneL_[kFxChannels] = {}, toneR_[kFxChannels] = {};
     float env_[kFxChannels] = {};
     std::vector<float> dl_, dr_;
-    int delayLen_ = 144000, wp_ = 0;
+    int delayLen_ = 384000, wp_ = 0;
     float fbL_ = 0, fbR_ = 0;
     float atk_ = 0.99f, rel_ = 0.999f;
     float mL_ = 0, mR_ = 0, grPeak_ = 0;

@@ -30,8 +30,6 @@ object Native {
 
     external fun setFx(id: Int, v: Float)
     external fun getFx(id: Int): Float
-    external fun setPcfStep(step: Int, v: Float)
-    external fun getPcfStep(step: Int): Float
     external fun meter(ch: Int): Float
     external fun fxLevel(i: Int): Float
 
@@ -60,10 +58,13 @@ object Native {
     external fun setDistSend(ch: Int, on: Boolean)
     external fun getDistSend(ch: Int): Boolean
     external fun setCompSend(ch: Int, on: Boolean)
+    external fun setCompMaster(on: Boolean)
+    external fun getCompMaster(): Boolean
     external fun getCompSend(ch: Int): Boolean
     external fun gainReduction(): Float
     external fun setPcfPattern(i: Int)
     external fun getPcfPattern(): Int
+    external fun pcfNumber(): Int   // Nummer laut Handbuch (0-45, 47-54)
     external fun delaySteps(): Int
 
     external fun setStepLen(rack: Int, n: Int)
@@ -119,7 +120,7 @@ fun noteName(n: Int) = NOTE_NAMES[n % 12] + (n / 12 - 1)
 
 /** Reihenfolge wie enum FxParam in effects.h */
 object Fx {
-    const val PCF_ON = 0; const val PCF_FREQ = 1; const val PCF_RESO = 2; const val PCF_DEPTH = 3; const val PCF_MIX = 4
+    const val PCF_ON = 0; const val PCF_FREQ = 1; const val PCF_RESO = 2; const val PCF_DEPTH = 3; const val PCF_DECAY = 4
     const val DIST_ON = 5; const val DIST_DRIVE = 6; const val DIST_SHAPE = 7; const val DIST_MIX = 8
     const val DLY_ON = 9; const val DLY_TIME = 10; const val DLY_FB = 11; const val DLY_MIX = 12
     const val COMP_ON = 13; const val COMP_THR = 14; const val COMP_RATIO = 15; const val COMP_MAKEUP = 16

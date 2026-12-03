@@ -55,7 +55,7 @@ public:
             selPat_[r].store(0); playPat_[r].store(0);
             stepLen_[r].store(16); curRack_[r].store(-1);
             mute_[r].store(false); solo_[r].store(false);
-            pcfSend_[r].store(true); distSend_[r].store(false); compSend_[r].store(false);
+            pcfSend_[r].store(r == 0); distSend_[r].store(false); compSend_[r].store(false);
             delaySend_[r].store(0.f);
             gain_[r].store(0.8f);
             setPan(r, defPan[r]);
@@ -70,7 +70,8 @@ public:
         else stopReq_.store(true);
     }
     bool playing() const { return playing_.load(); }
-    void setBpm(float b) { bpm_.store(std::min(180.f, std::max(60.f, b))); }
+    float bpm() const { return bpm_.load(); }
+    void setBpm(float b) { bpm_.store(std::min(500.f, std::max(20.f, b))); }
     void setShuffle(float v01) { shuffle_.store(std::min(1.f, std::max(0.f, v01)) * 0.34f); }
 
     /** Lautstaerke akzentuierter Drum-Schritte (0.72..1.0 -> Regler 0..1). */
@@ -93,9 +94,24 @@ public:
     float delaySend(int ch) const { return delaySend_[ch & 3].load(); }
     void setMute(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) mute_[ch].store(on); }
     void setSolo(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) solo_[ch].store(on); }
-    void setPcfSend(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) pcfSend_[ch].store(on); }
+    /** PCF: nur ein Rack zur Zeit (wie im Original). Einschalten an einem Rack schaltet es an allen anderen aus. */
+    void setPcfSend(int ch, bool on) {
+        if (ch < 0 || ch >= CH_COUNT) return;
+        if (on) for (int k = 0; k < CH_COUNT; ++k) pcfSend_[k].store(k == ch);
+        else pcfSend_[ch].store(false);
+    }
     void setDistSend(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) distSend_[ch].store(on); }
-    void setCompSend(int ch, bool on) { if (ch >= 0 && ch < CH_COUNT) compSend_[ch].store(on); }
+    /** Kompressor: nur ein Rack ODER der Master (Stereo). Einschalten an einem Rack nimmt ihn den anderen und dem Master weg. */
+    void setCompSend(int ch, bool on) {
+        if (ch < 0 || ch >= CH_COUNT) return;
+        if (on) { for (int k = 0; k < CH_COUNT; ++k) compSend_[k].store(k == ch); compMaster_.store(false); }
+        else compSend_[ch].store(false);
+    }
+    void setCompMaster(bool on) {
+        if (on) for (int k = 0; k < CH_COUNT; ++k) compSend_[k].store(false);
+        compMaster_.store(on);
+    }
+    bool compMaster() const { return compMaster_.load(); }
     bool mute(int ch) const { return mute_[ch & 3].load(); }
     bool solo(int ch) const { return solo_[ch & 3].load(); }
     bool pcfSend(int ch) const { return pcfSend_[ch & 3].load(); }
@@ -196,7 +212,8 @@ public:
         const int st = recState_.load();
         if (st == 1 || st == 2) return false;
         bars = std::min(8, std::max(1, bars));
-        const size_t perBar = static_cast<size_t>(sr_ * 60.0 / 60.0 / 4.0 * kSteps) + 64;  // Takt bei 60 BPM = Obergrenze
+        const double slow = std::min(60.0, static_cast<double>(bpm_.load()));   // langsamster zu erwartender Takt
+        const size_t perBar = static_cast<size_t>(sr_ * 60.0 / slow / 4.0 * kSteps) + 64;
         recBars_ = bars;
         rec_.assign((perBar * bars + 4096) * 2, 0.f);
         recWrite_ = 0;
@@ -276,7 +293,7 @@ public:
             for (int j = 0; j < 4; ++j) { fxPk_[j] = std::max(fxIn[j], fxPk_[j] * 0.9997f); fxLvl_[j].store(fxPk_[j], std::memory_order_relaxed); }
             l += el;
             r += er;
-            fx_.master(l, r);
+            fx_.master(l, r, compMaster_.load(std::memory_order_relaxed));
             out[2 * i] = l;
             out[2 * i + 1] = r;
             if (recState_.load(std::memory_order_relaxed) == 2 && recWrite_ + 2 <= rec_.size()) {
@@ -348,9 +365,10 @@ public:
         for (int r = 0; r < RACK_COUNT; ++r) {
             selPat_[r].store(0); playPat_[r].store(0); stepLen_[r].store(16);
             mute_[r].store(false); solo_[r].store(false);
-            pcfSend_[r].store(true); distSend_[r].store(false); compSend_[r].store(false);
+            pcfSend_[r].store(r == 0); distSend_[r].store(false); compSend_[r].store(false);
             delaySend_[r].store(0.f); gain_[r].store(0.8f); setPan(r, defPan[r]);
         }
+        compMaster_.store(true);
         static const float b303[P303_COUNT] = {0.35f, 0.6f, 0.6f, 0.4f, 0.7f, 0.f, 0.5f, 0.8f};
         for (auto& s : bass_) for (int i = 0; i < P303_COUNT; ++i) s.setParam(i, b303[i]);
         for (int v = 0; v < D_COUNT; ++v) {
@@ -373,7 +391,7 @@ private:
         const int64_t t = tick_;
         const int s16 = static_cast<int>(t % 16);
         curStep_.store(s16);
-        fx_.setStep(s16);
+        fx_.setStep(t);
         if (stepLog) stepLog->push_back(static_cast<int64_t>(nextAt_ + 0.5));
         const bool ended = (s16 == 0) ? onBar() : false;
 
@@ -457,6 +475,7 @@ private:
     std::atomic<bool> mute_[RACK_COUNT], solo_[RACK_COUNT], pcfSend_[RACK_COUNT], distSend_[RACK_COUNT], compSend_[RACK_COUNT];
     std::atomic<float> delaySend_[RACK_COUNT], gain_[RACK_COUNT], pan_[RACK_COUNT], panL_[RACK_COUNT], panR_[RACK_COUNT];
     std::atomic<float> chMeter_[CH_COUNT];
+    std::atomic<bool> compMaster_{true};
     std::atomic<float> bpm_{124.f}, shuffle_{0.f}, accentLevel_{1.f};
     std::atomic<bool> startReq_{false}, stopReq_{false}, playing_{false};
     std::atomic<bool> songMode_{false}, loopOn_{false};

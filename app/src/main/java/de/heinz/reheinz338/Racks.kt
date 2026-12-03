@@ -139,8 +139,8 @@ fun MixStrip(st: Studio, ch: Int, portrait: Boolean, modifier: Modifier) {
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 ScaleKnob(HW.T.delaySend, Native.getDelaySend(ch), 0f, d.knob, z, "0", "10") { Native.setDelaySend(ch, it) }
                 Btn(HW.T.dist, dist, z, Modifier.fillMaxWidth(), HW.C.ledAmber, d.keyH) { Native.setDistSend(ch, !dist); st.bump() }
-                Btn(HW.T.pcf, pcf, z, Modifier.fillMaxWidth(), HW.C.ledAmber, d.keyH) { Native.setPcfSend(ch, !pcf); st.bump() }
-                Btn(HW.T.comp, comp, z, Modifier.fillMaxWidth(), HW.C.ledAmber, d.keyH) { Native.setCompSend(ch, !comp); st.bump() }
+                Btn(HW.T.pcf, pcf, z, Modifier.fillMaxWidth(), HW.C.ledAmber, d.keyH) { Native.setPcfSend(ch, !pcf); st.bump() }   // nur ein Rack zur Zeit (Engine schaltet die anderen aus)
+                Btn(HW.T.comp, comp, z, Modifier.fillMaxWidth(), HW.C.ledAmber, d.keyH) { Native.setCompSend(ch, !comp); st.bump() }   // nur ein Rack oder der Master
             }
         }
     }
@@ -200,18 +200,17 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
     val z = HW.Bass
     val base = 36                       // Klaviatur C..C = 36..48
     var sel by remember { mutableIntStateOf(0) }
-    var pitch by remember { mutableStateOf(true) }  // PITCH MODE: Tasten setzen Noten; aus = Tasten schalten Note/Pause
-    var pend by remember { mutableIntStateOf(0) }   // Oktavmarke fuer neue Noten (-1/0/+1)
+    var pitch by remember { mutableStateOf(true) }  // PITCH MODE (wie ReBirth): nur ob nach einer Tonhoehe automatisch zum naechsten Schritt gesprungen wird
+    var pitchOffAt by remember { mutableLongStateOf(0L) }   // Zeitpunkt des Ausschaltens: Aus -> Ein kurz danach = zurueck zu Schritt 1
     val cursor = st.rackStep[b]
     val ed = if (st.playing && cursor >= 0) cursor else sel
     val cur = BassStep.unpack(Native.getBassStep(b, ed))
     fun octOf(n: Int) = if (n < base) -1 else if (n > base + 12) 1 else 0
-    val oct = if (cur.gate) octOf(cur.note) else pend
+    val oct = octOf(cur.note)
     fun put(n: BassStep) { Native.setBassStep(b, ed, n.pack()); st.bump() }
     fun next() { sel = (ed + 1) % 16 }
     fun setOct(target: Int) {
-        pend = target
-        if (cur.gate) put(cur.copy(note = (cur.note + 12 * (target - octOf(cur.note))).coerceIn(12, 96)))
+        put(cur.copy(note = (cur.note + 12 * (target - octOf(cur.note))).coerceIn(12, 96)))   // Down/Up gelten fuer Note und Pause gleich
     }
     val strip: (@Composable RowScope.() -> Unit)? = if (portrait) null else {
         {
@@ -246,25 +245,28 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
                     Text("PITCH", color = Color.White, fontSize = 6.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Text("MODE", color = Color.White, fontSize = 6.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                     Box(Modifier.size(11.dp).background(HW.C.ledWell, CircleShape), contentAlignment = Alignment.Center) { Box(Modifier.size(5.5.dp).background(if (pitch) HW.C.ledOn else HW.C.ledOff, CircleShape)) }
-                    GrayKey(Modifier.width(30.dp).height(10.dp)) { pitch = !pitch }
+                    GrayKey(Modifier.width(30.dp).height(10.dp)) {
+                        val now = System.currentTimeMillis()
+                        if (pitch) { pitch = false; pitchOffAt = now }
+                        else { pitch = true; if (now - pitchOffAt < 2000L) sel = 0 }   // Aus und gleich wieder Ein: zurueck zu Schritt 1 (EDIT STEP 01)
+                    }
                 }
                 Column(Modifier.weight(0.85f).fillMaxWidth().background(HW.C.bassSilver), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
                     Text(HW.T.clear, color = Color.Black, fontSize = 7.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                    GrayKey(Modifier.width(30.dp).height(10.dp)) { Native.clearPattern(b); sel = 0; pend = 0; st.bump() }
+                    GrayKey(Modifier.width(30.dp).height(10.dp)) { Native.clearPattern(b); sel = 0; st.bump() }
                 }
             }
             Box(Modifier.width(1.5.dp).fillMaxHeight().background(HW.C.bassBlackField))
             BassKeyboard(
-                base, if (cur.gate) cur.note - 12 * octOf(cur.note) else -1, if (cur.accent) HW.C.ledRed else HW.C.ledAmber,
+                base, cur.note - 12 * octOf(cur.note), if (cur.accent) HW.C.ledRed else HW.C.ledAmber,
                 listOf(oct < 0, oct > 0, cur.accent, cur.slide), listOf(HW.C.ledAmber, HW.C.ledAmber, HW.C.ledRed, HW.C.ledGreen),
                 cur.gate, !cur.gate,
                 Modifier.weight(1f).fillMaxHeight(),
                 onNote = { n ->
-                    if (pitch) {
-                        val nn = (n + 12 * pend).coerceIn(12, 96)
-                        put(cur.copy(gate = true, note = nn)); Native.previewBass(b, nn)
-                    } else put(cur.copy(gate = !cur.gate))
-                    next()
+                    // Wie ReBirth: die Taste setzt nur die Tonhoehe (Oktave, Accent, Slide, Note/Pause bleiben); PITCH MODE entscheidet nur ueber den Sprung zum naechsten Schritt
+                    val nn = (n + 12 * oct).coerceIn(12, 96)
+                    put(cur.copy(note = nn)); Native.previewBass(b, nn)
+                    if (pitch) next()
                 },
                 onFn = { i ->
                     when (i) {
@@ -378,9 +380,9 @@ fun FxMaster(st: Studio, d: Dim) {
             Fader("", Native.getFx(Fx.MASTER), 0.85f, z, Modifier.height(d.fader * 1.1f), ticks = true) { Native.setFx(Fx.MASTER, it) }
             VLedChain(st.meterR, z, 1)
         }
-        val cOn = Native.getFx(Fx.COMP_ON) > 0.5f
+        val cOn = Native.getCompMaster()   // Master-Kompressor: Routing, nicht Ein/Aus der Einheit; schliesst die Racks aus
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Btn(HW.T.comp, cOn, z, Modifier.width(64.dp), HW.C.ledGreen, 22.dp) { Native.setFx(Fx.COMP_ON, if (cOn) 0f else 1f); st.bump() }
+            Btn(HW.T.comp, cOn, z, Modifier.width(64.dp), HW.C.ledGreen, 22.dp) { Native.setCompMaster(!cOn); st.bump() }
         }
     }
 }
@@ -390,13 +392,14 @@ fun FxPcf(st: Studio, d: Dim) {
     val z = HW.Fx
     FxPanel(HW.T.pcf, HW.C.fxTitle, Fx.PCF_ON, lvl = st.fxLvl[0]) {
         var pat by remember { mutableIntStateOf(Native.getPcfPattern()) }
+        var num by remember { mutableIntStateOf(Native.pcfNumber()) }
         var lp by remember { mutableStateOf(Native.getFx(Fx.PCF_MODE) < 0.5f) }
         Row(verticalAlignment = Alignment.Top) {
           Column(horizontalAlignment = Alignment.CenterHorizontally) {
             HRow(3.dp) {
-            Btn("-", false, z, Modifier.width(22.dp), h = d.keyH) { pat = (pat + 23) % 24; Native.setPcfPattern(pat) }
-            SevenSeg("%02d".format(pat + 1), d.seg)
-            Btn("+", false, z, Modifier.width(22.dp), h = d.keyH) { pat = (pat + 1) % 24; Native.setPcfPattern(pat) }
+            Btn("-", false, z, Modifier.width(22.dp), h = d.keyH) { pat = (pat + 53) % 54; Native.setPcfPattern(pat); num = Native.pcfNumber() }
+            SevenSeg("%02d".format(num), d.seg)
+            Btn("+", false, z, Modifier.width(22.dp), h = d.keyH) { pat = (pat + 1) % 54; Native.setPcfPattern(pat); num = Native.pcfNumber() }
             }
             Label(HW.T.pattern, z.label)
           }
@@ -406,8 +409,8 @@ fun FxPcf(st: Studio, d: Dim) {
                 Label(HW.T.mode, z.label)
             }
         }
-        val ids = intArrayOf(Fx.PCF_FREQ, Fx.PCF_RESO, Fx.PCF_DEPTH, Fx.PCF_MIX)
-        val defs = floatArrayOf(0.5f, 0.4f, 0.5f, 0.6f)
+        val ids = intArrayOf(Fx.PCF_FREQ, Fx.PCF_RESO, Fx.PCF_DEPTH, Fx.PCF_DECAY)
+        val defs = floatArrayOf(0.5f, 0.4f, 0.5f, 0.4f)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             for (i in 0 until 4) Fader(HW.T.pcfFaders[i], Native.getFx(ids[i]), defs[i], z, Modifier.height(d.fader), ticks = true) { Native.setFx(ids[i], it) }
         }
@@ -420,7 +423,7 @@ fun FxDelay(st: Studio, d: Dim) {
     FxPanel(HW.T.delay, HW.C.fxTitle, Fx.DLY_ON, lvl = st.fxLvl[3]) {
         var n by remember { mutableIntStateOf(Native.delaySteps()) }
         var trip by remember { mutableStateOf(Native.getFx(Fx.DLY_MODE) > 0.5f) }
-        fun setSteps(v: Int) { n = v.coerceIn(1, 16); Native.setFx(Fx.DLY_TIME, (n - 1) / 15f) }
+        fun setSteps(v: Int) { n = v.coerceIn(1, 32); Native.setFx(Fx.DLY_TIME, (n - 1) / 31f) }
         Row(verticalAlignment = Alignment.Top) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 HRow(3.dp) {

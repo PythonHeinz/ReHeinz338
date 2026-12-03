@@ -202,6 +202,8 @@ object HW {
         const val set = "SET"
         const val songLen = "SONG"
         const val update = "UPD"
+        const val wavExp = "WAV\nEXP"
+        const val recSoon = "REC: Song-Aufnahme folgt / song recording follows. WAV: ≡ → WAV EXP"
         const val songMenu = "SONG ▾"
         const val songEdit = "SONG\nEDIT"
         const val setMods = "SET /\nMODS"
@@ -246,7 +248,7 @@ object HW {
         const val mute = "M"
         const val solo = "S"
         // FX
-        val pcfFaders = listOf("FREQ", "Q", "AMT", "MIX")
+        val pcfFaders = listOf("FREQ", "Q", "AMT", "DEC")
         const val bp = "BP"
         const val lp = "LP"
         const val on = "ON"

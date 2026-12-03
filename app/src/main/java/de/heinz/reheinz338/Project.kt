@@ -17,7 +17,6 @@ object Project {
     const val DIR_MUSIC = "Music/ReHeinz338/Songs/"
     const val DIR_DOCS = "Documents/ReHeinz338/Songs/"
     private const val FX_COUNT = 22
-    private const val PCF_PATTERNS = 24
     private const val DRUM_VOICES = 11
 
     /** Start-Verhalten wird nur einmal je Prozess angewendet (die Engine lebt weiter, wenn die App im Hintergrund war). */
@@ -39,11 +38,7 @@ object Project {
         o.put("songLen", Native.songLen())
         o.put("loop", arr(if (Native.loopOn()) 1 else 0, Native.loopStart(), Native.loopLen()))
         o.put("fx", farr(FX_COUNT) { Native.getFx(it) })
-        val pcfSel = Native.getPcfPattern()
-        o.put("pcf", JSONArray().also { a ->
-            for (p in 0 until PCF_PATTERNS) { Native.setPcfPattern(p); a.put(farr(16) { s -> Native.getPcfStep(s) }) }
-        })
-        Native.setPcfPattern(pcfSel)
+        o.put("compMaster", Native.getCompMaster())
         o.put("racks", JSONArray().also { a ->
             for (r in 0 until 4) a.put(JSONObject().apply {
                 put("sel", Native.selectedPattern(r)); put("len", Native.stepLen(r))
@@ -82,14 +77,6 @@ object Project {
         Native.setAccentLevel(o.optDouble("accent", 1.0).toFloat())
         val fx = o.getJSONArray("fx")
         for (i in 0 until minOf(FX_COUNT, fx.length())) Native.setFx(i, fx.getDouble(i).toFloat())
-        val pcf = o.getJSONArray("pcf")
-        val pcfSel = Native.getPcfPattern()
-        for (p in 0 until minOf(PCF_PATTERNS, pcf.length())) {
-            Native.setPcfPattern(p)
-            val row = pcf.getJSONArray(p)
-            for (s in 0 until minOf(16, row.length())) Native.setPcfStep(s, row.getDouble(s).toFloat())
-        }
-        Native.setPcfPattern(pcfSel)
         val bass = o.getJSONArray("bass")
         for (b in 0 until 2) {
             val bo = bass.getJSONObject(b)
@@ -127,6 +114,9 @@ object Project {
             Native.setMute(r, f.getBoolean(0)); Native.setSolo(r, f.getBoolean(1)); Native.setPcfSend(r, f.getBoolean(2))
             Native.setDistSend(r, f.getBoolean(3)); Native.setCompSend(r, f.getBoolean(4))
         }
+        // Kompressor: nur ein Rack oder der Master. Alte Staende ohne Angabe: Master, wenn kein Rack ihn nutzt.
+        if (o.has("compMaster")) { if (o.getBoolean("compMaster")) Native.setCompMaster(true) }
+        else if ((0 until 4).none { Native.getCompSend(it) }) Native.setCompMaster(true)
         val song = o.getJSONArray("song")
         for (bar in 0 until minOf(64, song.length())) {
             val row = song.getJSONArray(bar)
