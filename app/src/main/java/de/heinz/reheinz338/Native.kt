@@ -83,6 +83,9 @@ object Native {
     external fun songInitFromPattern()
     external fun copyTouched(): Int
     external fun loopInitFromPattern(): Int
+    external fun setVintage(on: Boolean)
+    external fun vintage(): Boolean
+    external fun tapRecord(rack: Int, voice: Int)
     external fun setShuffleRack(rack: Int, on: Boolean)
     external fun shuffleRack(rack: Int): Boolean
     external fun editUndo(): Boolean

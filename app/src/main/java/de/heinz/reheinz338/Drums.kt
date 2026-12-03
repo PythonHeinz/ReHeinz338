@@ -232,6 +232,7 @@ fun DrumRack(st: Studio, machine: Int, portrait: Boolean) {
     var sel by remember { mutableIntStateOf(1) }
     val voice = if (machine == 0) D1_COLS[sel.coerceIn(0, 11)].voice else D2_VOICES[sel.coerceIn(0, 11)]
     val cursor = st.rackStep[rack]
+    androidx.compose.runtime.SideEffect { st.tapVoice[machine] = voice }
     val fields: @Composable () -> Unit = {
         if (machine == 0) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

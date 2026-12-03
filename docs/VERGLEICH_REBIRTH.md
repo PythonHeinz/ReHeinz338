@@ -50,8 +50,8 @@ Legende: ✔ gleich · ✔? gleich laut Code und Host-Test, am Gerät noch nicht
 | Gleiche Tonhöhe + Slide = lange Note | ja | nicht geprüft | ? |
 | Back / Step, Umlauf am Ende | ja | ja | ✔ |
 | Step-Anzeige | ja | ja | ✔ |
-| Tap-Aufnahme (Rhythmus antippen setzt nur Noten, nie Pausen) | ja (Tab-Taste) | nein | ✖ |
-| „Vintage Synth Sound“-Schalter | ja | nein | ✖ |
+| Tap-Aufnahme (Rhythmus antippen setzt nur Noten, nie Pausen) | ja (Tab-Taste) | ≡ › TAP REC: setzt im Pattern-Modus bei laufender Wiedergabe den nächstgelegenen 16tel-Schritt des Racks im Fokus (Bass: Note; Drums: gewählte Stimme bzw. Accent-Spur). Löschen mit Shift+Tab entfällt (dafür Schritt antippen) | ✔? |
+| „Vintage Synth Sound“-Schalter | ja | ≡ › PATTERN EDIT › VINTAGE: Decay der Bass-Hüllkurve um ein Viertel kürzer (aus = ReBirth 2.0); im Projekt gespeichert, alte Songs ohne Angabe: aus. Der genaue Faktor des Originals ist nicht dokumentiert | ~ |
 
 ## 4. Drums
 
@@ -63,7 +63,7 @@ Legende: ✔ gleich · ✔? gleich laut Code und Host-Test, am Gerät noch nicht
 | Parameter Level, Tune, Tone, Decay, Snappy (nur Snares), Attack (909-Bassdrum) | ja | ja (Zuordnung je Klang nicht einzeln geprüft) | ~ |
 | 909: Flam-Taste und Flam-Regler | ja | ja | ✔ |
 | Schalter der Alternativklänge Teil der Song-Automation | ja | ja (LC/LT, MC/MT, HC/HT, CL/RS, MA/CP, auch in INIT SONG/LOOP und COPY TOUCHED) | ✔? |
-| Tap-Aufnahme per Tastatur, Löschen mit Shift+Tab | ja | nein | ✖ |
+| Tap-Aufnahme per Tastatur, Löschen mit Shift+Tab | ja | TAP REC (siehe Synth); Löschen nicht | ~ |
 
 ## 5. Mixer und Effekte
 
@@ -104,7 +104,6 @@ Legende: ✔ gleich · ✔? gleich laut Code und Host-Test, am Gerät noch nicht
 
 1. **Gerätetest Paket 3** (REC, PATTERN EDIT, Auto-Repeat).
 2. Gerätetest von Shuffle je Rack und Songlänge 999 (Song-Datei, BAR-Zähler).
-4. **Tap-Aufnahme**.
-   Gerätetest INIT LOOP und Alternativschalter in der Automation.
+4. Gesamt-Gerätetest (Abschluss-Jam).
 5. Regler auf dem Bildschirm sollen beim Abspielen der Automation mitlaufen.
 6. Sound-Details (Drum-Parameter je Klang, Slide-Sonderfälle) nicht auf Gleichheit geprüft; PCF-Muster nach Textbeschreibung nachgebaut.

@@ -83,6 +83,10 @@ public:
     /** Shuffle je Rack (wie ReBirth): nur Racks mit Shuffle an schwingen mit dem globalen Regler. */
     void setShuffleRack(int rack, bool on) { if (rack >= 0 && rack < RACK_COUNT) shufRack_[rack].store(on); }
     bool shuffleRack(int rack) const { return shufRack_[rack & 3].load(); }
+    void setVintage(bool on) { for (auto& b : bass_) b.setVintage(on); }
+    bool vintage() const { return bass_[0].vintage(); }
+    /** TAP REC (Pattern-Modus, laeuft): setzt den naechstgelegenen 16tel-Schritt. Bass: Schritt wird Note; Drums: Stimme 0..D_COUNT-1, D_COUNT = Accent. */
+    void tapRecord(int rack, int voice) { if (rack >= 0 && rack < RACK_COUNT) tapReq_.store(rack * 64 + std::min(63, std::max(0, voice))); }
     void setShuffle(float v01) { shuffle_.store(std::min(1.f, std::max(0.f, v01)) * 0.34f); }
 
     /** Lautstaerke akzentuierter Drum-Schritte (0.72..1.0 -> Regler 0..1). */
@@ -459,6 +463,7 @@ public:
     // out: interleaved Stereo float, 'frames' Frames
     void render(float* out, int frames) {
         fx_.setTempo(bpm_.load(std::memory_order_relaxed));
+        { const int tr = tapReq_.exchange(-1); if (tr >= 0 && playing_.load() && !songMode_.load()) applyTap(tr / 64, tr % 64); }
         for (int i = 0; i < frames; ++i) {
             if (startReq_.exchange(false)) {
                 playing_.store(true);
@@ -607,6 +612,7 @@ public:
             delaySend_[r].store(0.f); gain_[r].store(0.8f); setPan(r, defPan[r]);
         }
         compMaster_.store(true);
+        setVintage(false);
         for (auto& x : shufRack_) x.store(true);
         autoClear(); setRecAuto(false); snap_.valid = false;
         static const float b303[P303_COUNT] = {0.35f, 0.6f, 0.6f, 0.4f, 0.7f, 0.f, 0.5f, 0.8f};
@@ -628,6 +634,22 @@ public:
 private:
 
     /** Einen Schritt eines Racks ausloesen; 'onset' ist der Zeitpunkt in Samples, 'len' die (Shuffle-)Laenge fuer das Gate. */
+    void applyTap(int rack, int voice) {
+        const double base = sr_ * 60.0 / (static_cast<double>(bpm_.load()) * 4.0);
+        const bool nextStep = (nextAt_ - static_cast<double>(pos_)) < base * 0.5;   // naeher am kommenden Schritt als am gerade gespielten
+        int64_t target = nextStep ? tick_ : tick_ - 1;
+        if (target < 0) target = 0;
+        const int local = static_cast<int>(target % stepLen_[rack].load());
+        if (rack < 2) {
+            auto& st = bassSteps_[rack][selPat_[rack].load()][local];
+            st.store(static_cast<uint16_t>(st.load() | 1));
+        } else {
+            DrumPattern& d = pat_[rack - 2][selPat_[rack].load()];
+            std::atomic<uint16_t>& m = (voice >= D_COUNT) ? d.accent : d.steps[voice];
+            m.store(static_cast<uint16_t>(m.load() | (1u << local)));
+            if (voice < D_COUNT && !nextStep) { if (rack == 2) d808_.trigger(voice, 0.72f); else d909_.trigger(voice, 0.72f); }
+        }
+    }
     void triggerRack(int r, int local, int64_t onset, double len) {
         if (r < 2) {
             const int b = r;
@@ -857,6 +879,7 @@ private:
     Touch touchQ_[kTouchQ] = {};
     std::atomic<unsigned> touchHead_{0}, touchTail_{0};
     std::atomic<bool> recAuto_{false};
+    std::atomic<int> tapReq_{-1};
     std::vector<std::pair<uint32_t, float>> touched_;   // nur UI-Thread
     std::atomic<bool> punch_[RACK_COUNT] = {};
     Act act_[8] = {};

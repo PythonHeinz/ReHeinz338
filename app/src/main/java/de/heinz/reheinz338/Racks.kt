@@ -53,6 +53,7 @@ class Studio {
     var recOn by mutableStateOf(false)         // REC (Song-Automation) scharf
     var showEdit by mutableStateOf(false)      // Dialog PATTERN EDIT
     var editRack by mutableIntStateOf(0)       // Ziel-Rack der Muster-Werkzeuge
+    val tapVoice = intArrayOf(-2, -2)          // gewaehlte Drum-Stimme je Maschine (-1 = Accent, -2 = noch unbekannt), fuer TAP REC
     fun bump() { rev++ }
     /** Liest 'rev', damit der aufrufende Composable bei Aenderungen neu gezeichnet wird. */
     fun track(): Int = rev

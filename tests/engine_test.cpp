@@ -697,6 +697,55 @@ int main(int argc, char** argv) {
         CHECK(altIn, "INIT SONG: Alternativschalter als Startzustand");
     }
 
+    // 21) TAP REC und Vintage-Decay
+    {
+        rh::Engine q{48000.f};
+        q.setBpm(120);   // 6000 Samples je Schritt
+        q.clearPattern(0); q.selectPattern(0, 0);
+        q.clearPattern(2); q.selectPattern(2, 0);
+        std::vector<float> b(2 * 512);
+        q.tapRecord(0, 0);                               // steht still: wirkungslos
+        q.render(b.data(), 512);
+        bool none = true; for (int i = 0; i < 16; ++i) none = none && !(q.bassStep(0, i) & 1);
+        CHECK(none, "TAP REC: im Stand keine Wirkung");
+        q.setPlaying(true);
+        q.render(b.data(), 512);                         // Schritt 0 gefeuert, wir sind bei ~Sample 500
+        for (int n = 0; n < 8; ++n) q.render(b.data(), 512);   // ~4600: Schritt 0 laeuft noch, Schritt 1 in 1400 Samples
+        q.tapRecord(0, 0);                               // naeher an Schritt 1 -> Schritt 1
+        q.render(b.data(), 8);
+        q.tapRecord(2, rh::D_SD);
+        q.render(b.data(), 64);
+        CHECK((q.bassStep(0, 1) & 1) && !(q.bassStep(0, 0) & 1), "TAP REC Bass: naechstgelegener Schritt wird Note");
+        CHECK(q.drumStep(0, rh::D_SD, 1), "TAP REC Drums: Stimme am naechstgelegenen Schritt gesetzt");
+        for (int n = 0; n < 4; ++n) q.render(b.data(), 512);   // Schritt 1 laeuft seit ~700 Samples
+        q.tapRecord(2, rh::D_BD);
+        q.render(b.data(), 64);
+        CHECK(q.drumStep(0, rh::D_BD, 1), "TAP REC: kurz nach dem Schritt bleibt es beim gerade gespielten Schritt");
+        q.tapRecord(2, rh::D_COUNT);
+        q.render(b.data(), 64);
+        CHECK(q.drumAccentStep(0, 1), "TAP REC: Accent-Spur");
+        q.setPlaying(false); q.render(b.data(), 512);
+        q.setSongMode(true); q.setPlaying(true); q.render(b.data(), 512);
+        q.tapRecord(0, 0); q.render(b.data(), 64);
+        int notes = 0; for (int i = 0; i < 16; ++i) notes += q.bassStep(0, i) & 1;
+        CHECK(notes == 1, "TAP REC: im Song-Modus keine Wirkung");
+        // Vintage: kuerzerer Decay -> weniger Energie im Ausklang
+        auto tail = [](bool vin) {
+            rh::Synth303 s; s.init(48000.f); s.setParam(rh::P303_DECAY, 0.6f); s.setParam(rh::P303_CUTOFF, 0.1f); s.setParam(rh::P303_ENVMOD, 1.f); s.setVintage(vin);
+            s.noteOn(36, false, false);
+            double e = 0; float prev = 0; for (int i = 0; i < 48000; ++i) { const float x = s.process(); if (i > 12000) e += double(x - prev) * (x - prev); prev = x; }
+            return e;   // Helligkeit des Ausklangs
+        };
+        const double eOff = tail(false), eOn = tail(true);
+        std::printf("   Vintage Ausklang: aus=%.3f an=%.3f\n", eOff, eOn);
+        CHECK(eOn < eOff * 0.9, "VINTAGE: kuerzerer Decay");
+        rh::Engine v{48000.f};
+        v.setVintage(true);
+        CHECK(v.vintage(), "VINTAGE: Schalter");
+        v.resetProject();
+        CHECK(!v.vintage(), "VINTAGE: Projekt-Reset schaltet aus");
+    }
+
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;
 }

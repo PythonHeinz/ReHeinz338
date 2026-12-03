@@ -208,6 +208,7 @@ object HW {
         const val initSong = "INIT\nSONG"
         const val copyTouched = "COPY\nTOUCHED"
         const val initLoop = "INIT\nLOOP"
+        const val tapRec = "TAP\nREC"
         const val initSure = "SICHER?"
         const val songMenu = "SONG ▾"
         const val songEdit = "SONG\nEDIT"

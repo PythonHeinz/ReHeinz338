@@ -305,6 +305,19 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
                 SysKey(HW.T.update, false, 56.dp) { onUpdate() }
                 SysKey(HW.T.wavExp, false, 56.dp) { onExport() }
                 SysKey(HW.T.patEdit, st.showEdit, 56.dp) { st.showEdit = true }
+                // TAP REC wie ReBirth: Rhythmus antippen setzt nur Noten bzw. Drum-Schritte (Pattern-Modus, Wiedergabe laeuft), Ziel ist das Rack im Fokus
+                SysKey(HW.T.tapRec, false, 56.dp) {
+                    val f = st.focus
+                    val msg = when {
+                        st.songMode -> "TAP REC: nur im PATTERN-Modus"
+                        !st.playing -> "TAP REC: erst Play starten"
+                        f > 3 -> "TAP REC: erst ein Rack öffnen (BASS oder DRUM)"
+                        f >= 2 && st.tapVoice[f - 2] == -2 -> "TAP REC: Drum-Stimme erst einmal wählen"
+                        else -> null
+                    }
+                    if (msg != null) android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
+                    else { Native.tapRecord(f, if (f < 2) 0 else st.tapVoice[f - 2].let { if (it < 0) 11 else it }); st.bump() }
+                }
                 Spacer(Modifier.weight(1f))
                 MiniStereoLeds(st.meterL, st.meterR, Modifier.width(30.dp).height(30.dp))
             }
@@ -483,6 +496,10 @@ private fun PatternEditDialog(st: Studio, onClose: () -> Unit) {
                     if (!armClear) { armClear = true; status = "Alle aufgenommenen Reglerbewegungen löschen? Nochmal drücken." }
                     else { Native.autoClear(); armClear = false; status = "Automation gelöscht." }
                 }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Btn("VINTAGE", Native.vintage(), z, Modifier.width(96.dp), HW.C.ledGreen, 30.dp, textSize = 9f) { Native.setVintage(!Native.vintage()); done("VINTAGE ${if (Native.vintage()) "an (Decay kürzer wie ReBirth 1.5)" else "aus (Decay wie ReBirth 2.0)"}", true) }
+                DText("Bass-Decay wie ReBirth 1.5")
             }
             DText(status)
         }

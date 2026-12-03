@@ -39,6 +39,7 @@ object Project {
         o.put("loop", arr(if (Native.loopOn()) 1 else 0, Native.loopStart(), Native.loopLen()))
         o.put("fx", farr(FX_COUNT) { Native.getFx(it) })
         o.put("compMaster", Native.getCompMaster())
+        o.put("vintage", Native.vintage())
         o.put("racks", JSONArray().also { a ->
             for (r in 0 until 4) a.put(JSONObject().apply {
                 put("sel", Native.selectedPattern(r)); put("len", Native.stepLen(r))
@@ -123,6 +124,7 @@ object Project {
         // Kompressor: nur ein Rack oder der Master. Alte Staende ohne Angabe: Master, wenn kein Rack ihn nutzt.
         if (o.has("compMaster")) { if (o.getBoolean("compMaster")) Native.setCompMaster(true) }
         else if ((0 until 4).none { Native.getCompSend(it) }) Native.setCompMaster(true)
+        Native.setVintage(o.optBoolean("vintage", false))
         val song = o.getJSONArray("song")
         for (bar in 0 until minOf(999, song.length())) {
             val row = song.getJSONArray(bar)

@@ -33,6 +33,9 @@ public:
         params_[id].store(std::min(1.f, std::max(0.f, v)), std::memory_order_relaxed);
     }
     float param(int id) const { return params_[id].load(std::memory_order_relaxed); }
+    /** 'Vintage ReBirth Synth Sound': kuerzerer Huellkurven-Decay wie ReBirth 1.5 und frueher (aus = 2.0, etwas laenger). */
+    void setVintage(bool on) { vintage_.store(on, std::memory_order_relaxed); }
+    bool vintage() const { return vintage_.load(std::memory_order_relaxed); }
 
     // note = MIDI-Note, accent, slide = Legato (keine neue Huellkurve, Glide)
     void noteOn(int note, bool accent, bool slide) {
@@ -52,7 +55,7 @@ public:
         const float cutoff01 = param(P303_CUTOFF);
         const float reso = param(P303_RESO);
         const float envMod = param(P303_ENVMOD);
-        const float decaySek = 0.15f + param(P303_DECAY) * param(P303_DECAY) * 1.9f;
+        const float decaySek = (0.15f + param(P303_DECAY) * param(P303_DECAY) * 1.9f) * (vintage_.load(std::memory_order_relaxed) ? 0.75f : 1.f);
         const float accAmt = param(P303_ACCENT);
         const bool square = param(P303_WAVE) > 0.5f;
         const float vol = param(P303_VOLUME);
@@ -107,6 +110,7 @@ public:
 
 private:
     float sr_ = 48000.f;
+    std::atomic<bool> vintage_{false};
     std::atomic<float> params_[P303_COUNT];
     float phase_ = 0.f, freq_ = 110.f, targetFreq_ = 110.f;
     float filtEnv_ = 0.f, ampEnv_ = 0.f;
