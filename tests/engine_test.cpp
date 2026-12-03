@@ -623,6 +623,49 @@ int main(int argc, char** argv) {
         CHECK(on > 0 && off > 0 && std::abs((on - off) - 2040) <= 3, "Shuffle je Rack: aus = gerade, an = um 0,34 Schritt spaeter");
     }
 
+    // 19) Song aus Pattern-Modus initialisieren, beruehrte Regler in Loop/Song kopieren
+    {
+        const uint32_t kCut = rh::autoKey(rh::AK_BASS, 0, rh::P303_CUTOFF);
+        const uint32_t kRes = rh::autoKey(rh::AK_BASS, 0, rh::P303_RESO);
+        rh::Engine q{48000.f};
+        q.setSongMode(true); q.setSongLen(8);
+        q.autoAdd(5, kCut, 0.1f);
+        q.setSongPattern(3, 1, 9);
+        q.selectPattern(1, 4); q.selectPattern(2, 6);
+        q.bass(0).setParam(rh::P303_CUTOFF, 0.77f);
+        q.songInitFromPattern();
+        CHECK(q.songPattern(3, 1) == 4 && q.songPattern(0, 2) == 6 && q.songPattern(7, 2) == 6 && q.songPattern(500, 1) == 4, "INIT: alle Takte tragen die Pattern des Pattern-Modus");
+        bool has = false, old = false;
+        for (int i = 0; i < q.autoCount(); ++i) { int p = 0; uint32_t k = 0; float v = 0; q.autoAt(i, p, k, v); if (k == kCut && p == 0 && std::fabs(v - 0.77f) < 1e-5f) has = true; if (p == 5) old = true; }
+        CHECK(has && !old, "INIT: alte Automation geloescht, Reglerstellung steht am Anfang");
+        CHECK(q.autoCount() > 150, "INIT: alle Regler als Startzustand eingetragen");
+
+        // COPY TOUCHED: ohne REC nichts
+        CHECK(q.copyTouched() == -1, "COPY TOUCHED: nur bei aktivem REC");
+        q.autoClear();
+        q.autoAdd(0, kCut, 0.2f);        // vorher wirksam: 0,2
+        q.setLoop(true, 2, 3);           // Takte 3-5 (Index 2..4)
+        q.setRecAuto(true);
+        q.touch(kCut, 0.9f);
+        q.touch(kRes, 0.4f);
+        q.selectPattern(2, 3);
+        const int n = q.copyTouched();
+        CHECK(n == 3, "COPY TOUCHED: zwei Regler und ein Pattern-Waehler gezaehlt");
+        auto valAt = [&](uint32_t key, int pos) {
+            float v = -1.f;
+            for (int i = 0; i < q.autoCount(); ++i) { int p = 0; uint32_t k = 0; float x = 0; q.autoAt(i, p, k, x); if (k == key && p <= pos) v = x; }
+            return v;
+        };
+        CHECK(std::fabs(valAt(kCut, 2 * 32) - 0.9f) < 1e-5f && std::fabs(valAt(kCut, 4 * 32 + 31) - 0.9f) < 1e-5f, "COPY TOUCHED: Wert gilt im ganzen Loop");
+        CHECK(std::fabs(valAt(kCut, 5 * 32) - 0.2f) < 1e-5f && std::fabs(valAt(kCut, 1 * 32) - 0.2f) < 1e-5f, "COPY TOUCHED: vor und nach dem Loop gilt der alte Wert");
+        CHECK(q.songPattern(2, 2) == 3 && q.songPattern(4, 2) == 3 && q.songPattern(1, 2) != 3, "COPY TOUCHED: Pattern im Loop gesetzt");
+        // ohne Loop: ganzer Song
+        q.setLoop(false, 0, 1);
+        q.touch(kRes, 0.15f);
+        q.copyTouched();
+        CHECK(std::fabs(valAt(kRes, 0) - 0.15f) < 1e-5f && std::fabs(valAt(kRes, 7 * 32) - 0.15f) < 1e-5f, "COPY TOUCHED ohne Loop: ganzer Song");
+    }
+
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;
 }

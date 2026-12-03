@@ -223,12 +223,18 @@ public:
     /** REC scharf schalten (nur im Song-Modus). Beim Ausschalten und bei Stopp endet das Einstanzen. */
     void setRecAuto(bool on) {
         if (on && !songMode_.load()) on = false;
+        if (on && !recAuto_.load()) touched_.clear();   // neuer Aufnahmedurchgang
         recAuto_.store(on);
         if (!on) for (auto& p : punch_) p.store(false);
     }
     bool recAuto() const { return recAuto_.load(); }
     /** Vom UI-Thread bei jeder Reglerbewegung: wird im Audio-Thread auf das 32tel-Raster gelegt. */
     void touch(uint32_t key, float v) {
+        if (recAuto_.load(std::memory_order_relaxed)) {   // auch im Stand (Schrittbetrieb): merken, was in diesem Durchgang beruehrt wurde
+            bool found = false;
+            for (auto& t : touched_) if (t.first == key) { t.second = v; found = true; break; }
+            if (!found && touched_.size() < 512) touched_.emplace_back(key, v);
+        }
         if (!playing_.load(std::memory_order_relaxed)) return;
         const unsigned h = touchHead_.load(std::memory_order_relaxed);
         if (h - touchTail_.load(std::memory_order_acquire) >= kTouchQ) return;
@@ -248,6 +254,51 @@ public:
         autoInsert(pos, key, val);
     }
     void autoClear() { std::lock_guard<std::mutex> lk(autoMx_); auto_.clear(); }
+
+    /** 'Initialize Song from Pattern mode': Song leeren, in allen Takten die gewaehlten Pattern eintragen, am Anfang alle Reglerstellungen als Startzustand setzen. */
+    void songInitFromPattern() {
+        for (int b = 0; b < kSongBars; ++b) for (int r = 0; r < RACK_COUNT; ++r) song_[b][r].store(static_cast<uint8_t>(selPat_[r].load()));
+        std::lock_guard<std::mutex> lk(autoMx_);
+        auto_.clear();
+        for (int i = 0; i < FX_COUNT; ++i) {
+            if (i == FX_PCF_ON || i == FX_DIST_ON || i == FX_DLY_ON || i == FX_COMP_ON) continue;
+            autoInsert(0, autoKey(AK_FX, 0, i), fx_.get(i));
+        }
+        for (int b = 0; b < 2; ++b) for (int i = 0; i < P303_COUNT; ++i) autoInsert(0, autoKey(AK_BASS, b, i), bass_[b].param(i));
+        for (int m = 0; m < 2; ++m) for (int v = 0; v < D_COUNT; ++v) for (int i = 0; i < DP_COUNT; ++i) autoInsert(0, autoKey(AK_DRUM, m, (v << 4) | i), drumParam(m, v, i));
+        for (int c = 0; c < CH_COUNT; ++c) {
+            autoInsert(0, autoKey(AK_GAIN, c, 0), gain_[c].load());
+            autoInsert(0, autoKey(AK_PAN, c, 0), pan_[c].load());
+            autoInsert(0, autoKey(AK_DLYSEND, c, 0), delaySend_[c].load());
+        }
+    }
+    /**
+     * 'Copy touched controls to Loop/Song': nur bei aktivem REC. Alle in diesem Durchgang beruehrten Regler werden im Loop-Bereich
+     * (ohne Loop: im ganzen Song) auf ihren zuletzt beruehrten Wert gesetzt, ebenso die beruehrten Pattern-Waehler. Nach dem Bereich
+     * gilt wieder der Wert, der dort vorher wirksam war. Liefert die Zahl der Regler und Racks, -1 wenn REC nicht aktiv ist.
+     */
+    int copyTouched() {
+        if (!recAuto_.load()) return -1;
+        const int b0 = loopOn_.load() ? loopStart_.load() : 0;
+        const int b1 = loopOn_.load() ? std::min(kSongBars, b0 + loopLen_.load()) : songLen_.load();
+        const int p0 = b0 * kGridPerBar, p1 = b1 * kGridPerBar;
+        int n = 0;
+        {
+            std::lock_guard<std::mutex> lk(autoMx_);
+            for (const auto& t : touched_) {
+                const uint32_t key = t.first;
+                float endVal = 0.f; bool haveEnd = false, evAtEnd = false;
+                for (const AutoEv& e : auto_) { if (e.key != key) continue; if (e.pos <= p1) { endVal = e.val; haveEnd = true; } if (e.pos == p1) evAtEnd = true; }
+                auto_.erase(std::remove_if(auto_.begin(), auto_.end(), [&](const AutoEv& e) { return e.key == key && e.pos >= p0 && e.pos < p1; }), auto_.end());
+                autoInsert(p0, key, t.second);
+                if (loopOn_.load() && !evAtEnd && haveEnd && b1 < kSongBars) autoInsert(p1, key, endVal);
+                ++n;
+            }
+        }
+        for (int r = 0; r < RACK_COUNT; ++r)
+            if (punch_[r].load()) { for (int b = b0; b < b1; ++b) song_[b][r].store(static_cast<uint8_t>(selPat_[r].load())); ++n; }
+        return n;
+    }
 
     // ---- Muster-Werkzeuge (Edit-Menue): wirken auf das gewaehlte Pattern des Racks, eine Stufe Rueckgaengig ----
     bool editShift(int rack, int dir) {
@@ -788,6 +839,7 @@ private:
     Touch touchQ_[kTouchQ] = {};
     std::atomic<unsigned> touchHead_{0}, touchTail_{0};
     std::atomic<bool> recAuto_{false};
+    std::vector<std::pair<uint32_t, float>> touched_;   // nur UI-Thread
     std::atomic<bool> punch_[RACK_COUNT] = {};
     Act act_[8] = {};
     double halfAt_ = 0.0;

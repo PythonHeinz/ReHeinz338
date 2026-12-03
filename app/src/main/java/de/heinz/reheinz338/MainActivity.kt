@@ -200,6 +200,8 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
     val h = 32.dp
     val ctx = androidx.compose.ui.platform.LocalContext.current
     fun applyLoop() { Native.setLoop(st.loopOn, st.loopStart, st.loopLen) }
+    var armInit by remember { mutableStateOf(false) }
+    LaunchedEffect(armInit) { if (armInit) { delay(3000); armInit = false } }
     val kw = if (portrait) 22.dp else 24.dp
     val fShuffle: @Composable () -> Unit = { HFader(HW.T.shuffle, st.shuffle, 0f, z) { st.shuffle = it; Native.setShuffle(it) } }
     val fTempo: @Composable () -> Unit = {
@@ -309,6 +311,16 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
             if (st.songEdit) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Btn(HW.T.setBar, false, z, Modifier.width(46.dp), h = 26.dp) { Native.songFromSelection(st.bar); st.bump() }
+                    // wie ReBirth (Edit-Menue): Song aus dem Pattern-Modus neu aufsetzen; beruehrte Regler als feste Werte in Loop/Song schreiben
+                    SysKey(if (armInit) HW.T.initSure else HW.T.initSong, armInit, 56.dp) {
+                        if (!armInit) armInit = true
+                        else { armInit = false; Native.songInitFromPattern(); st.bump(); android.widget.Toast.makeText(ctx, "Song aus Pattern-Modus initialisiert", android.widget.Toast.LENGTH_SHORT).show() }
+                    }
+                    SysKey(HW.T.copyTouched, false, 64.dp) {
+                        val n = Native.copyTouched()
+                        android.widget.Toast.makeText(ctx, if (n < 0) "REC muss aktiv sein" else "$n berührte Regler/Racks in ${if (st.loopOn) "den Loop" else "den Song"} kopiert", android.widget.Toast.LENGTH_SHORT).show()
+                        st.bump()
+                    }
                     Stepper(HW.T.songLen, "%03d".format(st.songLen), z, { st.songLen = (st.songLen - 1).coerceAtLeast(1); Native.setSongLen(st.songLen) }, { st.songLen = (st.songLen + 1).coerceAtMost(999); Native.setSongLen(st.songLen) })
                 }
             }
