@@ -1,22 +1,22 @@
 # Vergleich: RH-338 gegen ReBirth RB-338 v2.01
 
 Referenz: Propellerhead ReBirth RB-338 v2.01, Operation Manual (Kapitel Transport, Pattern, Synth, Drums, Mixer, Effekte, Song). Gegenstand: Funktion, nicht das Aussehen.
-Stand: 03.12.2026. Gelesen: Handbuch; geprüft: Code der App (engine/, Racks.kt, MainActivity.kt). Nichts davon ist am Gerät nachgemessen.
+Stand: 03.12.2026 (nach Paket 1–3). Gelesen: Handbuch; geprüft: Code der App und Host-Tests der Engine. Am Gerät bestätigt: Paket 1 und 2 (Transport, Pitch Mode, Tempo, Delay, PCF-Muster, PCF/Comp-Exklusivität, WAV EXP). **Paket 3 (REC-Automation, PATTERN EDIT, Auto-Repeat) ist nur im Host-Test und im CI-Build geprüft, nicht am Gerät.**
 
-Legende: ✔ gleich · ~ ähnlich oder vereinfacht · ✖ fehlt · ≠ abweichend
+Legende: ✔ gleich · ✔? gleich laut Code und Host-Test, am Gerät noch nicht geprüft · ~ ähnlich oder vereinfacht · ✖ fehlt · ≠ abweichend
 
 ## 1. Transport
 
 | Punkt | ReBirth | RH-338 | |
 |---|---|---|---|
-| Tempo | 20–500 bpm | 60–180 bpm | ≠ |
-| Rewind / Vorlauf | je 10 Takte | Rewind = Takt 1, Vorlauf = 1 Takt | ≠ |
-| Stop | Stop; im Stand: zum Loop-Start; nochmal: zum Songanfang (3 Klicks = Anfang) | Stop hält an, Position bleibt | ≠ |
+| Tempo | 20–500 bpm | 20–500 bpm; Zähler laufen beim Gedrückthalten weiter (✔?) | ✔ |
+| Rewind / Vorlauf | je 10 Takte | je 10 Takte (nur im Song-Modus) | ✔ |
+| Stop | Stop; im Stand: zum Loop-Start; nochmal: zum Songanfang (3 Klicks = Anfang) | ebenso | ✔ |
 | Play im Song-Modus | „continue“ ab aktueller Position | ab aktueller Position | ✔ |
 | Taktanzeige mit ± | ja | ja | ✔ |
 | Loop ein/aus, Start, Länge | ja | ja | ✔ |
 | Pattern-/Song-Modus | ja; im Pattern-Modus kein Vor-/Rücklauf, REC ohne Funktion | ja | ~ |
-| **REC-Taste** | nimmt im Song-Modus Pattern-Wechsel und Reglerbewegungen auf (Automation) | **öffnet WAV-Export** | ≠ |
+| **REC-Taste** | nimmt im Song-Modus Pattern-Wechsel und Reglerbewegungen auf (Automation) | ebenso; im Pattern-Modus Hinweis statt Funktion; WAV-Export jetzt über ≡ → WAV EXP | ✔? |
 | Shuffle-Menge (global) | Regler links vom Tempo; Mitte ≈ „Triolen-Gefühl“ | globaler Regler, max. 0,34 | ✔ |
 | MIDI-/Sync-Anzeige, MIDI-Clock | ja | nein | ✖ |
 
@@ -30,11 +30,11 @@ Legende: ✔ gleich · ~ ähnlich oder vereinfacht · ✖ fehlt · ≠ abweichen
 | Rack ein/aus (Pattern-Schalter) | ja | über Mute | ~ |
 | **Shuffle je Rack ein/aus** | ja | nur global | ✖ |
 | Clear | ja | ja (CLR) | ✔ |
-| Copy | Cut, Copy, Paste | nur COPY | ~ |
-| Shift Pattern/Drum links/rechts | ja | nein | ✖ |
-| Random (Pattern, Pitches, Accents, Drum) | ja | nein | ✖ |
-| Alter (Pattern, Pitches, Accents, Drum) | ja | nein | ✖ |
-| Transpose ±12 | ja | nein | ✖ |
+| Copy | Cut, Copy, Paste | COPY-Taste im Rack (Ziel-Pattern) plus CUT/COPY/PASTE und UNDO in ≡ → PATTERN EDIT | ✔? |
+| Shift Pattern/Drum links/rechts | ja | ≡ → PATTERN EDIT: SHIFT ◀ ▶ (rotiert im Ring innerhalb der Pattern-Länge) | ✔? |
+| Random (Pattern, Pitches, Accents, Drum) | ja | RANDOM für das ganze Muster eines Racks (eigene Verfahren, nicht die des Originals; Pitches, Accents, Slides und Drums gemeinsam) | ~ |
+| Alter (Pattern, Pitches, Accents, Drum) | ja | ALTER ändert 2–4 Schritte (eigenes Verfahren) | ~ |
+| Transpose ±12 | ja | TRANSP. −12, −1, +1, +12 (nur Bass) | ✔? |
 
 ## 3. Synth (Bass)
 
@@ -42,7 +42,7 @@ Legende: ✔ gleich · ~ ähnlich oder vereinfacht · ✖ fehlt · ≠ abweichen
 |---|---|---|---|
 | Wellenform Saw/Square, Tune ±1 Oktave in Halbtönen, Cutoff, Reso, Env Mod, Decay, Accent | ja | ja (Tune ±12 Halbtöne) | ✔ |
 | Pitch-Tasten setzen Tonhöhe | ja | ja | ✔ |
-| **Pitch Mode** | nur: springt nach der Tonhöhe automatisch zum nächsten Schritt; aus = nie automatisch. Aus/an = zurück zu Schritt 1 | schaltet zwischen „Ton setzen“ und „Gate umschalten“, springt immer weiter | ≠ |
+| **Pitch Mode** | nur: springt nach der Tonhöhe automatisch zum nächsten Schritt; aus = nie automatisch. Aus/an = zurück zu Schritt 1 | ebenso | ✔ |
 | Note/Pause: eine Taste mit Anzeige | ja | ja (seit 947b597) | ✔ |
 | Down / Up (Oktave), beide = keine | ja | ja | ✔ |
 | Accent, Slide pro Schritt | ja | ja | ✔ |
@@ -71,16 +71,16 @@ Legende: ✔ gleich · ~ ähnlich oder vereinfacht · ✖ fehlt · ≠ abweichen
 |---|---|---|---|
 | Fader, Pan, Delay-Menge, Mute, Pegelanzeige je Rack | ja | ja (zusätzlich Solo) | ✔ |
 | Reihenfolge Dist → PCF → Comp, Delay danach als Send | ja | ja | ✔ |
-| **PCF: nur ein Rack zur Zeit** | ja | **beliebig viele Racks** | ≠ |
-| **Comp: nur ein Rack oder Master** | ja | **je Rack, plus Master** | ≠ |
+| **PCF: nur ein Rack zur Zeit** | ja | ja (Einschalten an einem Rack schaltet es an den anderen aus) | ✔ |
+| **Comp: nur ein Rack oder Master** | ja | ja | ✔ |
 | Dist: beliebig viele Racks, ein gemeinsamer Regler | ja | ja | ✔ |
-| PCF-Muster | **34 feste Muster** (0–45 mit Lücken, 16tel und 32tel, Längen bis 28) | 24 feste Muster | ≠ |
-| PCF: Modus LP/BP, Freq, Q, Amount, Decay | ja | ja (vier Fader: Freq, Reso, Depth, Mix) | ~ |
+| PCF-Muster | **54 feste Muster** (0–45 und 47–54, 16tel und 32tel, Längen bis 28) | 54 Muster mit denselben Nummern. **Selbst gebaut nach der Textbeschreibung** (Rhythmen, Sweeps, 32tel-Muster); die Diagramme des Originals fehlen im PDF | ~ |
+| PCF: Modus LP/BP, Freq, Q, Amount, Decay | ja | ja (vier Fader: FREQ, Q, AMT, DEC; kein Mix mehr) | ✔ |
 | Dist: Amount, Shape | ja | nicht einzeln geprüft | ? |
-| Delay: Steps (16tel oder Achteltriolen), F.Back, Pan, an/aus | Länge bis 32 Triolen-Schritte | 1–16 Schritte | ≠ |
+| Delay: Steps (16tel oder Achteltriolen), F.Back, Pan, an/aus | Länge bis 32 Triolen-Schritte | 1–32 Schritte (Pufferlänge begrenzt die Zeit bei sehr langsamem Tempo) | ✔ |
 | Comp: Threshold, Ratio, Reduktionsanzeige | ja | ja | ✔ |
 | Master-Fader, Master-Comp (Stereo) | ja | ja | ✔ |
-| Mute nicht in der Song-Automation | ja | ja | ✔ |
+| Mute nicht in der Song-Automation | ja | ja | ✔? |
 
 ## 6. Song
 
@@ -88,9 +88,9 @@ Legende: ✔ gleich · ~ ähnlich oder vereinfacht · ✖ fehlt · ≠ abweichen
 |---|---|---|---|
 | Songlänge | bis 999 Takte | 64 Takte | ≠ |
 | Pattern-Folge je Takt und Rack | ja | ja | ✔ |
-| Aufnahme der Pattern-Wechsel live (Play+REC) und schrittweise (Takt für Takt) | ja | **nein**, Eintrag im Song-Editor | ≠ |
-| **Reglerbewegungen aufnehmen und abspielen (Automation)** | praktisch alle Regler | **nein** | ✖ |
-| Punch in/out, „Copy touched controls to Loop/Song“, „Initialize Song from Pattern mode“ | ja | nein | ✖ |
+| Aufnahme der Pattern-Wechsel live (Play+REC) und schrittweise (Takt für Takt) | ja | live: Play + REC, Wechsel gilt ab dem nächsten Taktanfang und bleibt gehalten; schrittweise über SONG EDIT › TAKT | ✔? |
+| **Reglerbewegungen aufnehmen und abspielen (Automation)** | praktisch alle Regler | Bass-Regler, Drum-Regler, alle Effekt-Regler, Fader, Pan, Delay-Send; Raster 32tel; Alternativschalter nicht. Die Regler auf dem Bildschirm laufen beim Abspielen **nicht** sichtbar mit, der Klang folgt | ✔? |
+| Punch in/out, „Copy touched controls to Loop/Song“, „Initialize Song from Pattern mode“ | ja | Einstanzen: Berühren eines Reglers bzw. Pattern-Tasters ersetzt dort die Aufnahme, Ende mit REC aus oder Stopp. Die beiden Kopierfunktionen fehlen | ~ |
 | Loop über Songteil | ja | ja | ✔ |
 | Ende des Songs mit stillen Takten | nötig, Song läuft immer bis 999 | feste Songlänge | ≠ |
 | Export als Audio (AIFF/WAV) | Menüpunkt | WAV, maximal 8 Takte | ~ |
@@ -100,11 +100,11 @@ Legende: ✔ gleich · ~ ähnlich oder vereinfacht · ✖ fehlt · ≠ abweichen
 - Tastaturbedienung, MIDI-Fernsteuerung, MIDI-Clock/ReWire: fehlen; auf dem Handy nicht sinnvoll bzw. nicht vorgesehen.
 - Mods (Klangsätze austauschen): fehlen.
 
-## Was am meisten ausmacht
+## Offen
 
-1. **REC / Song-Automation** (Abschnitt 1 und 6): die größte Lücke. Bei ReBirth ist das der Weg, einen Song zu bauen.
-2. **Pitch Mode** (Abschnitt 3): unser Verhalten weicht von dem Dokumentierten ab, ebenso ein falsch benannter „Time Mode“.
-3. **PCF und Comp nur an einem Rack** (Abschnitt 5): wir lassen mehr zu als das Original.
-4. **Pattern-Funktionen** Cut/Paste, Shift, Random, Alter, Transpose (Abschnitt 2).
-5. **Shuffle je Rack**, **Rewind/Vorlauf um 10 Takte**, **Stop-Verhalten**, **Tempo 20–500**, **Delay bis 32 Schritte**, **Songlänge 999**.
-6. Sound-Details (Drum-Parameter je Klang, PCF-Muster 34 statt 24, Slide-Sonderfälle) sind nicht auf Gleichheit geprüft.
+1. **Gerätetest Paket 3** (REC, PATTERN EDIT, Auto-Repeat).
+2. **Shuffle je Rack** ein/aus (heute nur global).
+3. **Songlänge bis 999** (heute 64 Takte).
+4. **Tap-Aufnahme**, „Copy touched controls to Loop/Song“, „Initialize Song from Pattern mode“, Alternativschalter in der Automation.
+5. Regler auf dem Bildschirm sollen beim Abspielen der Automation mitlaufen.
+6. Sound-Details (Drum-Parameter je Klang, Slide-Sonderfälle) nicht auf Gleichheit geprüft; PCF-Muster nach Textbeschreibung nachgebaut.

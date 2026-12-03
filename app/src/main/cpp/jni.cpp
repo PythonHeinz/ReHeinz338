@@ -185,7 +185,7 @@ JNIEXPORT void JNICALL FN(copyPattern)(JNIEnv*, jobject, jint rack, jint dst) {
     if (auto* e = g.engine()) e->copyPattern(rack, dst);
 }
 JNIEXPORT void JNICALL FN(setMute)(JNIEnv*, jobject, jint ch, jboolean on) {
-    if (auto* e = g.engine()) { e->setMute(ch, on); e->touch(rh::autoKey(rh::AK_MUTE, ch, 0), on ? 1.f : 0.f); }
+    if (auto* e = g.engine()) e->setMute(ch, on);   // wie ReBirth: Mute ist nicht Teil der Song-Automation
 }
 JNIEXPORT void JNICALL FN(setSolo)(JNIEnv*, jobject, jint ch, jboolean on) {
     if (auto* e = g.engine()) e->setSolo(ch, on);
