@@ -158,7 +158,7 @@ private fun WallFx(st: Studio) {
     val info = remember(st.rev, st.zoom) {
         val pat = Native.getPcfPattern()
         Triple(floatArrayOf(Native.getFx(Fx.PCF_ON), Native.getFx(Fx.DLY_ON), Native.getFx(Fx.DIST_ON), Native.getFx(Fx.COMP_ON)),
-            FloatArray(16) { Native.getPcfStep(it) }, Pair(pat, Native.getFx(Fx.MASTER)))
+            FloatArray(16), Pair(pat, Native.getFx(Fx.MASTER)))
     }
     val names = listOf(HW.T.pcf, HW.T.delay, HW.T.dist, HW.T.comp)
     Column(Modifier.fillMaxSize().zoneBg(z).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -183,7 +183,7 @@ private fun WallFx(st: Studio) {
                 }
             }
         }
-        Text("PCF ${info.third.first + 1}", color = z.label, fontSize = sp(8f))
+        Text("PCF ${Native.pcfNumber()}", color = z.label, fontSize = sp(8f))
         Canvas(Modifier.fillMaxWidth().weight(1f).background(HW.C.pcfBarBg)) {
             val bw = size.width / 16f
             for (s in 0 until 16) {
