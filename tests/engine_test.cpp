@@ -597,6 +597,32 @@ int main(int argc, char** argv) {
         }
     }
 
+    // 18) Songlaenge 999, Shuffle je Rack
+    {
+        rh::Engine q{48000.f};
+        q.setSongLen(999);
+        q.setSongPattern(998, 2, 7);
+        CHECK(q.songLen() == 999 && q.songPattern(998, 2) == 7 && rh::kSongBars == 999, "Song: bis 999 Takte");
+        q.setSongLen(5000); q.setLoop(true, 5000, 5000);
+        CHECK(q.songLen() == 999 && q.loopStart() == 998 && q.loopLen() == 999, "Song/Loop: Obergrenze 999");
+        auto firstOnset = [](bool shuf) {
+            rh::Engine e{48000.f};
+            e.setBpm(120); e.setShuffle(1.f);
+            e.setSolo(rh::CH_808, true);
+            e.setShuffleRack(2, shuf);
+            e.clearPattern(2); e.selectPattern(2, 0);
+            e.setDrumStep(0, rh::D_BD, 1, true);
+            e.fx().set(rh::FX_COMP_ON, 0);
+            e.setPlaying(true);
+            std::vector<float> b(2);
+            for (int i = 0; i < 48000; ++i) { e.render(b.data(), 1); if (std::fabs(b[0]) > 0.01f) return i; }
+            return -1;
+        };
+        const int on = firstOnset(true), off = firstOnset(false);
+        std::printf("   Shuffle-Onset Schritt 2: an=%d aus=%d (erwartet Differenz 2040)\n", on, off);
+        CHECK(on > 0 && off > 0 && std::abs((on - off) - 2040) <= 3, "Shuffle je Rack: aus = gerade, an = um 0,34 Schritt spaeter");
+    }
+
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;
 }

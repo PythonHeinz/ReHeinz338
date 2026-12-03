@@ -19,7 +19,7 @@ namespace rh {
 
 constexpr int kSteps = 16;
 constexpr int kPatterns = 32;  // 8 Pattern x 4 Baenke (A-D): Index = Bank*8 + Nr
-constexpr int kSongBars = 64;
+constexpr int kSongBars = 999;     // wie ReBirth: bis 999 Takte
 constexpr int kGridPerBar = 32;     // Automations-Raster: 32tel
 constexpr int kMaxAuto = 16384;     // Ereignisse im Song
 enum AutoKind { AK_FX = 1, AK_BASS, AK_DRUM, AK_GAIN, AK_PAN, AK_DLYSEND, AK_MUTE };
@@ -80,6 +80,9 @@ public:
     bool playing() const { return playing_.load(); }
     float bpm() const { return bpm_.load(); }
     void setBpm(float b) { bpm_.store(std::min(500.f, std::max(20.f, b))); }
+    /** Shuffle je Rack (wie ReBirth): nur Racks mit Shuffle an schwingen mit dem globalen Regler. */
+    void setShuffleRack(int rack, bool on) { if (rack >= 0 && rack < RACK_COUNT) shufRack_[rack].store(on); }
+    bool shuffleRack(int rack) const { return shufRack_[rack & 3].load(); }
     void setShuffle(float v01) { shuffle_.store(std::min(1.f, std::max(0.f, v01)) * 0.34f); }
 
     /** Lautstaerke akzentuierter Drum-Schritte (0.72..1.0 -> Regler 0..1). */
@@ -184,7 +187,7 @@ public:
         if (bar < 0 || bar >= kSongBars || rack < 0 || rack >= RACK_COUNT || pat < 0 || pat >= kPatterns) return;
         song_[bar][rack].store(static_cast<uint8_t>(pat));
     }
-    int songPattern(int bar, int rack) const { return song_[bar & (kSongBars - 1)][rack & 3].load(); }
+    int songPattern(int bar, int rack) const { return song_[std::min(kSongBars - 1, std::max(0, bar))][rack & 3].load(); }
     // uebernimmt die aktuell gewaehlten Pattern aller Racks in diesen Takt
     void songFromSelection(int bar) { for (int r = 0; r < RACK_COUNT; ++r) setSongPattern(bar, r, selPat_[r].load()); }
     void setSongLen(int n) { songLen_.store(std::min(kSongBars, std::max(1, n))); }
@@ -394,17 +397,21 @@ public:
                 tick_ = 0;
                 nextAt_ = static_cast<double>(pos_);
                 slidePending_[0] = slidePending_[1] = false;
+                for (auto& pa : pendAt_) pa = -1;
                 for (int r = 0; r < RACK_COUNT; ++r) playPat_[r].store(selPat_[r].load());
             }
             if (stopReq_.exchange(false)) {
                 playing_.store(false);
                 setRecAuto(false);
+                for (auto& pa : pendAt_) pa = -1;
                 bass_[0].noteOff();
                 bass_[1].noteOff();
                 curStep_.store(-1);
                 for (auto& c : curRack_) c.store(-1);
             }
             if (playing_.load(std::memory_order_relaxed)) {
+                for (int rk = 0; rk < RACK_COUNT; ++rk)
+                    if (pendAt_[rk] >= 0 && pos_ >= pendAt_[rk]) { const int64_t at = pendAt_[rk]; pendAt_[rk] = -1; triggerRack(rk, pendLocal_[rk], at, pendLen_[rk]); }
                 while (static_cast<double>(pos_) >= nextAt_) fireStep();
                 if (halfPending_ && static_cast<double>(pos_) >= halfAt_) { halfPending_ = false; processGrid(bar_ * kGridPerBar + (static_cast<int>(tick_ - 1) % 16) * 2 + 1, false); }
                 for (int b = 0; b < 2; ++b)
@@ -532,6 +539,7 @@ public:
             delaySend_[r].store(0.f); gain_[r].store(0.8f); setPan(r, defPan[r]);
         }
         compMaster_.store(true);
+        for (auto& x : shufRack_) x.store(true);
         autoClear(); setRecAuto(false); snap_.valid = false;
         static const float b303[P303_COUNT] = {0.35f, 0.6f, 0.6f, 0.4f, 0.7f, 0.f, 0.5f, 0.8f};
         for (auto& s : bass_) for (int i = 0; i < P303_COUNT; ++i) s.setParam(i, b303[i]);
@@ -551,12 +559,39 @@ public:
 
 private:
 
+    /** Einen Schritt eines Racks ausloesen; 'onset' ist der Zeitpunkt in Samples, 'len' die (Shuffle-)Laenge fuer das Gate. */
+    void triggerRack(int r, int local, int64_t onset, double len) {
+        if (r < 2) {
+            const int b = r;
+            const uint16_t v = bassSteps_[b][playPat_[b].load()][local].load();
+            const bool gate = v & 1, acc = v & 2, slide = v & 4;
+            const int note = (v >> 8) & 0x7F;
+            if (gate) {
+                bass_[b].noteOn(note, acc, slidePending_[b]);
+                gateOffAt_[b] = slide ? -1 : onset + static_cast<int64_t>(len * 0.5);
+            } else {
+                bass_[b].noteOff();
+                gateOffAt_[b] = -1;
+            }
+            slidePending_[b] = gate && slide;
+        } else {
+            const int m = r - 2;
+            const DrumPattern& dp = pat_[m][playPat_[r].load()];
+            const bool accent = (dp.accent.load() >> local) & 1;
+            for (int d = 0; d < D_COUNT; ++d)
+                if ((dp.steps[d].load() >> local) & 1) {
+                    if (m == 0) d808_.trigger(d, accent ? accentLevel_.load() : 0.72f);
+                    else d909_.trigger(d, accent ? accentLevel_.load() : 0.72f);
+                }
+        }
+    }
+
     void fireStep() {
         const int64_t t = tick_;
         const int s16 = static_cast<int>(t % 16);
         curStep_.store(s16);
         fx_.setStep(t);
-        if (stepLog) stepLog->push_back(static_cast<int64_t>(nextAt_ + 0.5));
+        if (stepLog) stepLog->push_back(static_cast<int64_t>(nextAt_ + 0.5 + ((t % 2) ? shuffle_.load() * sr_ * 60.0 / (static_cast<double>(bpm_.load()) * 4.0) : 0.0)));
         const bool ended = (s16 == 0) ? onBar() : false;
         if (!ended) processGrid(bar_ * kGridPerBar + s16 * 2, s16 == 0 && discont_);
 
@@ -571,34 +606,18 @@ private:
 
         const double base = sr_ * 60.0 / (static_cast<double>(bpm_.load()) * 4.0);
         const double sh = shuffle_.load();
-        const double len = (t % 2 == 0) ? base * (1.0 + sh) : base * (1.0 - sh);
+        const bool odd = (t % 2) != 0;
         const int64_t start = static_cast<int64_t>(nextAt_ + 0.5);
-
         if (!ended) {
-            for (int b = 0; b < 2; ++b) {
-                const uint16_t v = bassSteps_[b][playPat_[b].load()][local[b]].load();
-                const bool gate = v & 1, acc = v & 2, slide = v & 4;
-                const int note = (v >> 8) & 0x7F;
-                if (gate) {
-                    bass_[b].noteOn(note, acc, slidePending_[b]);
-                    gateOffAt_[b] = slide ? -1 : start + static_cast<int64_t>(len * 0.5);
-                } else {
-                    bass_[b].noteOff();
-                    gateOffAt_[b] = -1;
-                }
-                slidePending_[b] = gate && slide;
-            }
-            for (int m = 0; m < 2; ++m) {
-                const DrumPattern& dp = pat_[m][playPat_[2 + m].load()];
-                const int ls = local[2 + m];
-                const bool accent = (dp.accent.load() >> ls) & 1;
-                for (int d = 0; d < D_COUNT; ++d)
-                    if ((dp.steps[d].load() >> ls) & 1) {
-                        if (m == 0) d808_.trigger(d, accent ? accentLevel_.load() : 0.72f);
-                        else d909_.trigger(d, accent ? accentLevel_.load() : 0.72f);
-                    }
+            // Der Takt laeuft gerade; Racks mit Shuffle an setzen ihre ungeraden Schritte um sh*base spaeter
+            for (int rk = 0; rk < RACK_COUNT; ++rk) {
+                const bool swing = sh > 0.0 && shufRack_[rk].load(std::memory_order_relaxed);
+                const double ln = swing ? (odd ? base * (1.0 - sh) : base * (1.0 + sh)) : base;
+                if (swing && odd) { pendAt_[rk] = start + static_cast<int64_t>(sh * base + 0.5); pendLocal_[rk] = local[rk]; pendLen_[rk] = ln; }
+                else triggerRack(rk, local[rk], start, ln);
             }
         }
+        const double len = base;
         halfAt_ = nextAt_ + len * 0.5;
         halfPending_ = !ended;
         nextAt_ += len;
@@ -743,6 +762,10 @@ private:
     std::atomic<float> delaySend_[RACK_COUNT], gain_[RACK_COUNT], pan_[RACK_COUNT], panL_[RACK_COUNT], panR_[RACK_COUNT];
     std::atomic<float> chMeter_[CH_COUNT];
     std::atomic<bool> compMaster_{true};
+    std::atomic<bool> shufRack_[RACK_COUNT] = {true, true, true, true};
+    int64_t pendAt_[RACK_COUNT] = {-1, -1, -1, -1};
+    int pendLocal_[RACK_COUNT] = {};
+    double pendLen_[RACK_COUNT] = {};
     std::atomic<float> bpm_{124.f}, shuffle_{0.f}, accentLevel_{1.f};
     std::atomic<bool> startReq_{false}, stopReq_{false}, playing_{false};
     std::atomic<bool> songMode_{false}, loopOn_{false};

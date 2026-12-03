@@ -255,12 +255,12 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
     val fStart: @Composable () -> Unit = {
         Stepper(HW.T.start, "%03d".format(st.loopStart + 1), z,
             { st.loopStart = (st.loopStart - 1).coerceAtLeast(0); applyLoop() },
-            { st.loopStart = (st.loopStart + 1).coerceAtMost(63); applyLoop() }, wing = true)
+            { st.loopStart = (st.loopStart + 1).coerceAtMost(998); applyLoop() }, wing = true)
     }
     val fLen: @Composable () -> Unit = {
         Stepper(HW.T.length, "%03d".format(st.loopLen), z,
             { st.loopLen = (st.loopLen - 1).coerceAtLeast(1); applyLoop() },
-            { st.loopLen = (st.loopLen + 1).coerceAtMost(64); applyLoop() }, wing = true)
+            { st.loopLen = (st.loopLen + 1).coerceAtMost(999); applyLoop() }, wing = true)
     }
     val fPlate: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -309,7 +309,7 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
             if (st.songEdit) {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Btn(HW.T.setBar, false, z, Modifier.width(46.dp), h = 26.dp) { Native.songFromSelection(st.bar); st.bump() }
-                    Stepper(HW.T.songLen, "%02d".format(st.songLen), z, { st.songLen = (st.songLen - 1).coerceAtLeast(1); Native.setSongLen(st.songLen) }, { st.songLen = (st.songLen + 1).coerceAtMost(64); Native.setSongLen(st.songLen) })
+                    Stepper(HW.T.songLen, "%03d".format(st.songLen), z, { st.songLen = (st.songLen - 1).coerceAtLeast(1); Native.setSongLen(st.songLen) }, { st.songLen = (st.songLen + 1).coerceAtMost(999); Native.setSongLen(st.songLen) })
                 }
             }
         }
@@ -426,7 +426,7 @@ private fun PatternEditDialog(st: Studio, onClose: () -> Unit) {
     st.track()
     val r = st.editRack
     val sel = Native.selectedPattern(r)
-    var status by remember { mutableStateOf("Wirkt auf das gewählte Pattern des Racks. UNDO nimmt den letzten Schritt zurück.") }
+    var status by remember { mutableStateOf("Wirkt auf das gewählte Pattern des Racks. UNDO nimmt den letzten Schritt zurück. SHUFFLE schaltet das Mitschwingen dieses Racks mit dem globalen Regler.") }
     var armClear by remember { mutableStateOf(false) }
     fun done(name: String, ok: Boolean) {
         armClear = false
@@ -438,7 +438,11 @@ private fun PatternEditDialog(st: Studio, onClose: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (i in 0 until 4) Btn(HW.T.rackNames[i], r == i, z, Modifier.weight(1f), HW.C.keyActive, 30.dp, fill = true, textSize = 9f) { st.editRack = i; armClear = false }
             }
-            DText("Pattern ${"ABCD"[sel / 8]}${sel % 8 + 1} · Länge ${Native.stepLen(r)}")
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                DText("Pattern ${"ABCD"[sel / 8]}${sel % 8 + 1} · Länge ${Native.stepLen(r)}")
+                Spacer(Modifier.weight(1f))
+                Btn("SHUFFLE", Native.shuffleRack(r), z, Modifier.width(84.dp), HW.C.ledGreen, 28.dp, textSize = 9f) { Native.setShuffleRack(r, !Native.shuffleRack(r)); done("SHUFFLE ${if (Native.shuffleRack(r)) "an" else "aus"}", true) }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Btn("SHIFT ◀", false, z, Modifier.weight(1f), h = 32.dp, repeat = true) { done("SHIFT ◀", Native.editShift(r, -1)) }
                 Btn("SHIFT ▶", false, z, Modifier.weight(1f), h = 32.dp, repeat = true) { done("SHIFT ▶", Native.editShift(r, 1)) }

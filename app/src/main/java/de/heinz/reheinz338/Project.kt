@@ -44,7 +44,7 @@ object Project {
                 put("sel", Native.selectedPattern(r)); put("len", Native.stepLen(r))
                 put("gain", Native.getGain(r).toDouble()); put("pan", Native.getPan(r).toDouble())
                 put("dly", Native.getDelaySend(r).toDouble())
-                put("flags", barr(5) { when (it) { 0 -> Native.getMute(r); 1 -> Native.getSolo(r); 2 -> Native.getPcfSend(r); 3 -> Native.getDistSend(r); else -> Native.getCompSend(r) } })
+                put("flags", barr(6) { when (it) { 0 -> Native.getMute(r); 1 -> Native.getSolo(r); 2 -> Native.getPcfSend(r); 3 -> Native.getDistSend(r); 4 -> Native.getCompSend(r); else -> Native.shuffleRack(r) } })
             })
         })
         o.put("bass", JSONArray().also { a ->
@@ -61,7 +61,7 @@ object Project {
             })
         })
         o.put("song", JSONArray().also { a ->
-            for (bar in 0 until 64) a.put(iarr(4) { r -> Native.songPattern(bar, r) })
+            for (bar in 0 until Native.songLen()) a.put(iarr(4) { r -> Native.songPattern(bar, r) })
         })
         // Song-Automation: flach als Tripel Position, Schluessel, Float-Bits
         o.put("auto", JSONArray().also { a ->
@@ -118,12 +118,13 @@ object Project {
             val f = ro.getJSONArray("flags")
             Native.setMute(r, f.getBoolean(0)); Native.setSolo(r, f.getBoolean(1)); Native.setPcfSend(r, f.getBoolean(2))
             Native.setDistSend(r, f.getBoolean(3)); Native.setCompSend(r, f.getBoolean(4))
+            if (f.length() > 5) Native.setShuffleRack(r, f.getBoolean(5))
         }
         // Kompressor: nur ein Rack oder der Master. Alte Staende ohne Angabe: Master, wenn kein Rack ihn nutzt.
         if (o.has("compMaster")) { if (o.getBoolean("compMaster")) Native.setCompMaster(true) }
         else if ((0 until 4).none { Native.getCompSend(it) }) Native.setCompMaster(true)
         val song = o.getJSONArray("song")
-        for (bar in 0 until minOf(64, song.length())) {
+        for (bar in 0 until minOf(999, song.length())) {
             val row = song.getJSONArray(bar)
             for (r in 0 until minOf(4, row.length())) Native.setSongPattern(bar, r, row.getInt(r))
         }

@@ -80,6 +80,8 @@ object Native {
     external fun editCut(rack: Int): Boolean
     external fun editPaste(rack: Int): Boolean
     external fun editHasClip(rack: Int): Boolean
+    external fun setShuffleRack(rack: Int, on: Boolean)
+    external fun shuffleRack(rack: Int): Boolean
     external fun editUndo(): Boolean
     external fun editCanUndo(): Boolean   // Nummer laut Handbuch (0-45, 47-54)
     external fun delaySteps(): Int

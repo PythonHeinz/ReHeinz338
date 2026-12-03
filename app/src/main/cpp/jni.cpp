@@ -424,6 +424,8 @@ JNIEXPORT jboolean JNICALL FN(editCopy)(JNIEnv*, jobject, jint rack) { auto* e =
 JNIEXPORT jboolean JNICALL FN(editCut)(JNIEnv*, jobject, jint rack) { auto* e = g.engine(); return e && e->editCut(rack); }
 JNIEXPORT jboolean JNICALL FN(editPaste)(JNIEnv*, jobject, jint rack) { auto* e = g.engine(); return e && e->editPaste(rack); }
 JNIEXPORT jboolean JNICALL FN(editHasClip)(JNIEnv*, jobject, jint rack) { auto* e = g.engine(); return e && e->editHasClip(rack); }
+JNIEXPORT void JNICALL FN(setShuffleRack)(JNIEnv*, jobject, jint rack, jboolean on) { if (auto* e = g.engine()) e->setShuffleRack(rack, on); }
+JNIEXPORT jboolean JNICALL FN(shuffleRack)(JNIEnv*, jobject, jint rack) { auto* e = g.engine(); return !e || e->shuffleRack(rack); }
 JNIEXPORT jboolean JNICALL FN(editUndo)(JNIEnv*, jobject) { auto* e = g.engine(); return e && e->editUndo(); }
 JNIEXPORT jboolean JNICALL FN(editCanUndo)(JNIEnv*, jobject) { auto* e = g.engine(); return e && e->editCanUndo(); }
 
