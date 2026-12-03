@@ -274,8 +274,7 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
                         else -> put(cur.copy(slide = !cur.slide))
                     }
                 },
-                onRest = { put(cur.copy(gate = false)) },
-                onNoteBox = { put(cur.copy(gate = true)) }
+                onRest = { put(cur.copy(gate = !cur.gate)) }
             )
             Box(Modifier.width(1.5.dp).fillMaxHeight().background(HW.C.bassBlackField))
             Column(Modifier.width(side).fillMaxHeight().background(HW.C.bassSilver)) {
