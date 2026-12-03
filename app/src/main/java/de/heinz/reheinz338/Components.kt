@@ -395,11 +395,12 @@ private val BLACK_AFTER = setOf(0, 1, 3, 4, 5)   // C#, D#, F#, G#, A# nach Tast
 fun BassKeyboard(
     baseNote: Int, lit: Int, litColor: Color,
     fnLit: List<Boolean>, fnColor: List<Color>, noteLed: Boolean, restLed: Boolean,
-    modifier: Modifier, onNote: (Int) -> Unit, onFn: (Int) -> Unit, onRest: () -> Unit
+    modifier: Modifier, onNote: (Int) -> Unit, onFn: (Int) -> Unit, onRest: () -> Unit, onNoteBox: () -> Unit = {}
 ) {
     val cbN by rememberUpdatedState(onNote)
     val cbF by rememberUpdatedState(onFn)
     val cbR by rememberUpdatedState(onRest)
+    val cbB by rememberUpdatedState(onNoteBox)
     val tm = androidx.compose.ui.text.rememberTextMeasurer()
     val cols = 12
     val blackH = 0.5f
@@ -410,7 +411,8 @@ fun BassKeyboard(
             detectTapGestures { o ->
                 val w = size.width / cols.toFloat()
                 val h = size.height.toFloat()
-                // Pausen-Taster (rechtes Kaestchen, rechts)
+                // Noten-Taster (linkes Kaestchen) und Pausen-Taster (rechtes Kaestchen), je Symbol, LED und Taster
+                if (o.x >= 8.45f * w && o.x <= 9.95f * w && o.y <= h * 0.44f && o.y >= h * 0.1f) { cbB(); return@detectTapGestures }
                 if (o.x >= 10.45f * w && o.x <= 11.95f * w && o.y <= h * 0.44f && o.y >= h * 0.1f) { cbR(); return@detectTapGestures }
                 for (i in 0 until 7) {
                     if (i in BLACK_AFTER && kotlin.math.abs(o.x - (i + 1) * w) <= w * 0.28f && o.y in h * blackH * 0.1f..h * blackH * 0.98f) { cbN(whiteNote(i) + 1); return@detectTapGestures }
@@ -486,7 +488,7 @@ fun BassKeyboard(
         drawLine(frame, Offset(fx + 2 * w, 0f), Offset(fx + 2 * w, boxH + 1f), 1.5f * u)
         // Sechzehntelnote (links): schraeger Notenkopf, Hals, zwei Faehnchen
         run {
-            val hx = fx + w * 0.62f
+            val hx = fx + w * 0.36f
             val hy = boxH * 0.76f
             rotate(-22f, Offset(hx, hy)) { drawOval(Color.Black, Offset(hx - 5.6f * u, hy - 4f * u), Size(11.2f * u, 8f * u)) }
             val sx = hx + 5f * u
@@ -503,7 +505,16 @@ fun BassKeyboard(
                 drawPath(p, Color.Black)
             }
         }
-        led(fx + w * 1.5f, boxH / 2f, noteLed)
+        led(fx + w * 1.12f, boxH / 2f, noteLed)
+        run {
+            val bx = fx + w * 1.42f
+            val bw = w * 0.52f
+            val by = boxH * 0.4f
+            val bh = boxH * 0.22f
+            drawRoundRect(frame, Offset(bx - 1.2f * u, by - 1.2f * u), Size(bw + 2.4f * u, bh + 2.4f * u), CornerRadius(2.dp.toPx()))
+            drawRoundRect(Brush.verticalGradient(listOf(HW.C.knobSilverTop, HW.C.knobSilverBottom), by, by + bh), Offset(bx, by), Size(bw, bh), CornerRadius(1.5.dp.toPx()))
+            drawLine(Color.White.copy(alpha = 0.85f), Offset(bx + 1.5f * u, by + 0.8f * u), Offset(bx + bw - 1.5f * u, by + 0.8f * u), 1.2f * u)
+        }
         // Achtelpause (rechts): Schraegstrich, dicker Punkt, kurzer Bogen oben links
         run {
             val cx0 = fx + 2 * w + w * 0.5f

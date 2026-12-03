@@ -257,7 +257,7 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
             BassKeyboard(
                 base, if (cur.gate) cur.note - 12 * octOf(cur.note) else -1, if (cur.accent) HW.C.ledRed else HW.C.ledAmber,
                 listOf(oct < 0, oct > 0, cur.accent, cur.slide), listOf(HW.C.ledAmber, HW.C.ledAmber, HW.C.ledRed, HW.C.ledGreen),
-                !pitch, !cur.gate,
+                cur.gate, !cur.gate,
                 Modifier.weight(1f).fillMaxHeight(),
                 onNote = { n ->
                     if (pitch) {
@@ -274,7 +274,8 @@ fun BassRack(st: Studio, b: Int, portrait: Boolean) {
                         else -> put(cur.copy(slide = !cur.slide))
                     }
                 },
-                onRest = { put(cur.copy(gate = !cur.gate)) }
+                onRest = { put(cur.copy(gate = false)) },
+                onNoteBox = { put(cur.copy(gate = true)) }
             )
             Box(Modifier.width(1.5.dp).fillMaxHeight().background(HW.C.bassBlackField))
             Column(Modifier.width(side).fillMaxHeight().background(HW.C.bassSilver)) {
