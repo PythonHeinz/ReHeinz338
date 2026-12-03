@@ -207,6 +207,7 @@ object HW {
         const val patEdit = "PATTERN\nEDIT"
         const val initSong = "INIT\nSONG"
         const val copyTouched = "COPY\nTOUCHED"
+        const val initLoop = "INIT\nLOOP"
         const val initSure = "SICHER?"
         const val songMenu = "SONG ▾"
         const val songEdit = "SONG\nEDIT"

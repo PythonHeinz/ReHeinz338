@@ -316,6 +316,11 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
                         if (!armInit) armInit = true
                         else { armInit = false; Native.songInitFromPattern(); st.bump(); android.widget.Toast.makeText(ctx, "Song aus Pattern-Modus initialisiert", android.widget.Toast.LENGTH_SHORT).show() }
                     }
+                    SysKey(HW.T.initLoop, false, 56.dp) {
+                        val n = Native.loopInitFromPattern()
+                        android.widget.Toast.makeText(ctx, if (n < 0) "LOOP ist aus" else "$n Takte im Loop aus dem Pattern-Modus gesetzt", android.widget.Toast.LENGTH_SHORT).show()
+                        st.bump()
+                    }
                     SysKey(HW.T.copyTouched, false, 64.dp) {
                         val n = Native.copyTouched()
                         android.widget.Toast.makeText(ctx, if (n < 0) "REC muss aktiv sein" else "$n berührte Regler/Racks in ${if (st.loopOn) "den Loop" else "den Song"} kopiert", android.widget.Toast.LENGTH_SHORT).show()

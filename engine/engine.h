@@ -22,7 +22,7 @@ constexpr int kPatterns = 32;  // 8 Pattern x 4 Baenke (A-D): Index = Bank*8 + N
 constexpr int kSongBars = 999;     // wie ReBirth: bis 999 Takte
 constexpr int kGridPerBar = 32;     // Automations-Raster: 32tel
 constexpr int kMaxAuto = 16384;     // Ereignisse im Song
-enum AutoKind { AK_FX = 1, AK_BASS, AK_DRUM, AK_GAIN, AK_PAN, AK_DLYSEND, AK_MUTE };
+enum AutoKind { AK_FX = 1, AK_BASS, AK_DRUM, AK_GAIN, AK_PAN, AK_DLYSEND, AK_MUTE, AK_ALT };   // AK_ALT: 808-Alternativschalter (b = Stimme)
 /** Adresse eines automatisierbaren Reglers: Art, Rack/Kanal (a), Regler (b). */
 inline uint32_t autoKey(int kind, int a, int b) { return (static_cast<uint32_t>(kind) << 16) | (static_cast<uint32_t>(a & 255) << 8) | static_cast<uint32_t>(b & 255); }
 struct AutoEv { int pos; uint32_t key; float val; };
@@ -260,23 +260,45 @@ public:
         for (int b = 0; b < kSongBars; ++b) for (int r = 0; r < RACK_COUNT; ++r) song_[b][r].store(static_cast<uint8_t>(selPat_[r].load()));
         std::lock_guard<std::mutex> lk(autoMx_);
         auto_.clear();
-        for (int i = 0; i < FX_COUNT; ++i) {
-            if (i == FX_PCF_ON || i == FX_DIST_ON || i == FX_DLY_ON || i == FX_COMP_ON) continue;
-            autoInsert(0, autoKey(AK_FX, 0, i), fx_.get(i));
-        }
-        for (int b = 0; b < 2; ++b) for (int i = 0; i < P303_COUNT; ++i) autoInsert(0, autoKey(AK_BASS, b, i), bass_[b].param(i));
-        for (int m = 0; m < 2; ++m) for (int v = 0; v < D_COUNT; ++v) for (int i = 0; i < DP_COUNT; ++i) autoInsert(0, autoKey(AK_DRUM, m, (v << 4) | i), drumParam(m, v, i));
-        for (int c = 0; c < CH_COUNT; ++c) {
-            autoInsert(0, autoKey(AK_GAIN, c, 0), gain_[c].load());
-            autoInsert(0, autoKey(AK_PAN, c, 0), pan_[c].load());
-            autoInsert(0, autoKey(AK_DLYSEND, c, 0), delaySend_[c].load());
-        }
+        forEachControl([&](uint32_t key, float v) { autoInsert(0, key, v); });
+    }
+    /** 'Initialize Loop from Pattern mode': Takte im Loop (ohne Loop: -1) mit den Pattern und Reglern des Pattern-Modus fuellen; danach gilt wieder der vorherige Wert. */
+    int loopInitFromPattern() {
+        if (!loopOn_.load()) return -1;
+        const int b0 = loopStart_.load(), b1 = std::min(kSongBars, b0 + loopLen_.load());
+        const int p0 = b0 * kGridPerBar, p1 = b1 * kGridPerBar;
+        for (int b = b0; b < b1; ++b) for (int r = 0; r < RACK_COUNT; ++r) song_[b][r].store(static_cast<uint8_t>(selPat_[r].load()));
+        std::lock_guard<std::mutex> lk(autoMx_);
+        forEachControl([&](uint32_t key, float v) { staticRange(key, v, p0, p1, b1 < kSongBars); });
+        return b1 - b0;
     }
     /**
      * 'Copy touched controls to Loop/Song': nur bei aktivem REC. Alle in diesem Durchgang beruehrten Regler werden im Loop-Bereich
      * (ohne Loop: im ganzen Song) auf ihren zuletzt beruehrten Wert gesetzt, ebenso die beruehrten Pattern-Waehler. Nach dem Bereich
      * gilt wieder der Wert, der dort vorher wirksam war. Liefert die Zahl der Regler und Racks, -1 wenn REC nicht aktiv ist.
      */
+    template <class F> void forEachControl(F f) {
+        for (int i = 0; i < FX_COUNT; ++i) {
+            if (i == FX_PCF_ON || i == FX_DIST_ON || i == FX_DLY_ON || i == FX_COMP_ON) continue;
+            f(autoKey(AK_FX, 0, i), fx_.get(i));
+        }
+        for (int b = 0; b < 2; ++b) for (int i = 0; i < P303_COUNT; ++i) f(autoKey(AK_BASS, b, i), bass_[b].param(i));
+        for (int m = 0; m < 2; ++m) for (int v = 0; v < D_COUNT; ++v) for (int i = 0; i < DP_COUNT; ++i) f(autoKey(AK_DRUM, m, (v << 4) | i), drumParam(m, v, i));
+        for (int c = 0; c < CH_COUNT; ++c) {
+            f(autoKey(AK_GAIN, c, 0), gain_[c].load());
+            f(autoKey(AK_PAN, c, 0), pan_[c].load());
+            f(autoKey(AK_DLYSEND, c, 0), delaySend_[c].load());
+        }
+        for (int v = 0; v < D_COUNT; ++v) f(autoKey(AK_ALT, 0, v), d808_.alt(v) ? 1.f : 0.f);
+    }
+    /** Regler 'key' im Bereich [p0,p1) auf festen Wert setzen; mit 'restore' gilt danach wieder der vorher wirksame Wert. autoMx_ gehalten. */
+    void staticRange(uint32_t key, float val, int p0, int p1, bool restore) {
+        float endVal = 0.f; bool haveEnd = false, evAtEnd = false;
+        for (const AutoEv& e : auto_) { if (e.key != key) continue; if (e.pos <= p1) { endVal = e.val; haveEnd = true; } if (e.pos == p1) evAtEnd = true; }
+        auto_.erase(std::remove_if(auto_.begin(), auto_.end(), [&](const AutoEv& e) { return e.key == key && e.pos >= p0 && e.pos < p1; }), auto_.end());
+        autoInsert(p0, key, val);
+        if (restore && !evAtEnd && haveEnd) autoInsert(p1, key, endVal);
+    }
     int copyTouched() {
         if (!recAuto_.load()) return -1;
         const int b0 = loopOn_.load() ? loopStart_.load() : 0;
@@ -286,12 +308,7 @@ public:
         {
             std::lock_guard<std::mutex> lk(autoMx_);
             for (const auto& t : touched_) {
-                const uint32_t key = t.first;
-                float endVal = 0.f; bool haveEnd = false, evAtEnd = false;
-                for (const AutoEv& e : auto_) { if (e.key != key) continue; if (e.pos <= p1) { endVal = e.val; haveEnd = true; } if (e.pos == p1) evAtEnd = true; }
-                auto_.erase(std::remove_if(auto_.begin(), auto_.end(), [&](const AutoEv& e) { return e.key == key && e.pos >= p0 && e.pos < p1; }), auto_.end());
-                autoInsert(p0, key, t.second);
-                if (loopOn_.load() && !evAtEnd && haveEnd && b1 < kSongBars) autoInsert(p1, key, endVal);
+                staticRange(t.first, t.second, p0, p1, loopOn_.load() && b1 < kSongBars);
                 ++n;
             }
         }
@@ -699,6 +716,7 @@ private:
             case AK_PAN: setPan(a, v); break;
             case AK_DLYSEND: setDelaySend(a, v); break;
             case AK_MUTE: setMute(a, v > 0.5f); break;
+            case AK_ALT: setDrumAlt(b, v > 0.5f); break;
             default: break;
         }
     }

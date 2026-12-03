@@ -379,7 +379,7 @@ JNIEXPORT jfloat JNICALL FN(getAccentLevel)(JNIEnv*, jobject) {
 }
 
 JNIEXPORT void JNICALL FN(setDrumAlt)(JNIEnv*, jobject, jint voice, jboolean on) {
-    if (auto* e = g.engine()) e->setDrumAlt(voice, on);
+    if (auto* e = g.engine()) { e->setDrumAlt(voice, on); e->touch(rh::autoKey(rh::AK_ALT, 0, voice), on ? 1.f : 0.f); }
 }
 JNIEXPORT jboolean JNICALL FN(getDrumAlt)(JNIEnv*, jobject, jint voice) {
     auto* e = g.engine();
@@ -425,6 +425,7 @@ JNIEXPORT jboolean JNICALL FN(editCut)(JNIEnv*, jobject, jint rack) { auto* e = 
 JNIEXPORT jboolean JNICALL FN(editPaste)(JNIEnv*, jobject, jint rack) { auto* e = g.engine(); return e && e->editPaste(rack); }
 JNIEXPORT jboolean JNICALL FN(editHasClip)(JNIEnv*, jobject, jint rack) { auto* e = g.engine(); return e && e->editHasClip(rack); }
 JNIEXPORT void JNICALL FN(songInitFromPattern)(JNIEnv*, jobject) { if (auto* e = g.engine()) e->songInitFromPattern(); }
+JNIEXPORT jint JNICALL FN(loopInitFromPattern)(JNIEnv*, jobject) { auto* e = g.engine(); return e ? e->loopInitFromPattern() : -1; }
 JNIEXPORT jint JNICALL FN(copyTouched)(JNIEnv*, jobject) { auto* e = g.engine(); return e ? e->copyTouched() : -1; }
 JNIEXPORT void JNICALL FN(setShuffleRack)(JNIEnv*, jobject, jint rack, jboolean on) { if (auto* e = g.engine()) e->setShuffleRack(rack, on); }
 JNIEXPORT jboolean JNICALL FN(shuffleRack)(JNIEnv*, jobject, jint rack) { auto* e = g.engine(); return !e || e->shuffleRack(rack); }

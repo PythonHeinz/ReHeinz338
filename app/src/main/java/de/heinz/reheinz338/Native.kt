@@ -82,6 +82,7 @@ object Native {
     external fun editHasClip(rack: Int): Boolean
     external fun songInitFromPattern()
     external fun copyTouched(): Int
+    external fun loopInitFromPattern(): Int
     external fun setShuffleRack(rack: Int, on: Boolean)
     external fun shuffleRack(rack: Int): Boolean
     external fun editUndo(): Boolean

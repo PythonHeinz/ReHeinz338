@@ -666,6 +666,37 @@ int main(int argc, char** argv) {
         CHECK(std::fabs(valAt(kRes, 0) - 0.15f) < 1e-5f && std::fabs(valAt(kRes, 7 * 32) - 0.15f) < 1e-5f, "COPY TOUCHED ohne Loop: ganzer Song");
     }
 
+    // 20) INIT LOOP und Alternativschalter in der Automation
+    {
+        const uint32_t kCut = rh::autoKey(rh::AK_BASS, 0, rh::P303_CUTOFF);
+        rh::Engine q{48000.f};
+        q.setSongMode(true); q.setSongLen(8);
+        q.autoAdd(0, kCut, 0.2f); q.autoAdd(3 * 32, kCut, 0.5f); q.autoAdd(4 * 32 + 8, kCut, 0.6f);
+        q.selectPattern(1, 5);
+        q.bass(0).setParam(rh::P303_CUTOFF, 0.9f);
+        CHECK(q.loopInitFromPattern() == -1, "INIT LOOP: ohne Loop keine Aktion");
+        q.setLoop(true, 2, 2);   // Takte Index 2..3
+        CHECK(q.loopInitFromPattern() == 2, "INIT LOOP: zwei Takte");
+        auto valAt = [&](int pos) { float v = -1.f; for (int i = 0; i < q.autoCount(); ++i) { int p = 0; uint32_t k = 0; float x = 0; q.autoAt(i, p, k, x); if (k == kCut && p <= pos) v = x; } return v; };
+        CHECK(std::fabs(valAt(2 * 32) - 0.9f) < 1e-5f && std::fabs(valAt(3 * 32 + 31) - 0.9f) < 1e-5f, "INIT LOOP: Reglerstellung des Pattern-Modus im Loop");
+        CHECK(std::fabs(valAt(4 * 32) - 0.5f) < 1e-5f && std::fabs(valAt(4 * 32 + 8) - 0.6f) < 1e-5f && std::fabs(valAt(0) - 0.2f) < 1e-5f, "INIT LOOP: ausserhalb bleibt alles wie vorher");
+        CHECK(q.songPattern(2, 1) == 5 && q.songPattern(3, 1) == 5 && q.songPattern(4, 1) == 0 && q.songPattern(1, 1) == 0, "INIT LOOP: Pattern nur im Loop");
+        // 808-Alternativschalter
+        q.autoClear();
+        q.autoAdd(0, rh::autoKey(rh::AK_ALT, 0, rh::D_LT), 1.f);
+        q.setDrumAlt(rh::D_LT, false);
+        q.setLoop(false, 0, 1); q.setBar(0); q.setPlaying(true);
+        std::vector<float> b(4000); q.render(b.data(), 2000);
+        CHECK(q.drumAlt(rh::D_LT), "Automation: Alternativschalter wird im Song gesetzt");
+        q.setPlaying(false); q.render(b.data(), 2000);
+        q.songInitFromPattern();
+        q.setDrumAlt(rh::D_MT, true);
+        q.songInitFromPattern();
+        bool altIn = false;
+        for (int i = 0; i < q.autoCount(); ++i) { int p = 0; uint32_t k = 0; float x = 0; q.autoAt(i, p, k, x); if (k == rh::autoKey(rh::AK_ALT, 0, rh::D_MT) && x > 0.5f) altIn = true; }
+        CHECK(altIn, "INIT SONG: Alternativschalter als Startzustand");
+    }
+
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;
 }

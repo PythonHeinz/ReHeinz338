@@ -62,7 +62,7 @@ Legende: ✔ gleich · ✔? gleich laut Code und Host-Test, am Gerät noch nicht
 | OH/CH schließen einander | ja; 808: beide im selben Schritt = kurzes Open Hat; 909: beide = Open Hat | 808: CH würgt OH ab; Doppelschritt nicht geprüft | ~ |
 | Parameter Level, Tune, Tone, Decay, Snappy (nur Snares), Attack (909-Bassdrum) | ja | ja (Zuordnung je Klang nicht einzeln geprüft) | ~ |
 | 909: Flam-Taste und Flam-Regler | ja | ja | ✔ |
-| Schalter der Alternativklänge Teil der Song-Automation | ja | nicht automatisierbar | ≠ |
+| Schalter der Alternativklänge Teil der Song-Automation | ja | ja (LC/LT, MC/MT, HC/HT, CL/RS, MA/CP, auch in INIT SONG/LOOP und COPY TOUCHED) | ✔? |
 | Tap-Aufnahme per Tastatur, Löschen mit Shift+Tab | ja | nein | ✖ |
 
 ## 5. Mixer und Effekte
@@ -90,7 +90,7 @@ Legende: ✔ gleich · ✔? gleich laut Code und Host-Test, am Gerät noch nicht
 | Pattern-Folge je Takt und Rack | ja | ja | ✔ |
 | Aufnahme der Pattern-Wechsel live (Play+REC) und schrittweise (Takt für Takt) | ja | live: Play + REC, Wechsel gilt ab dem nächsten Taktanfang und bleibt gehalten; schrittweise über SONG EDIT › TAKT | ✔? |
 | **Reglerbewegungen aufnehmen und abspielen (Automation)** | praktisch alle Regler | Bass-Regler, Drum-Regler, alle Effekt-Regler, Fader, Pan, Delay-Send; Raster 32tel; Alternativschalter nicht. Die Regler auf dem Bildschirm laufen beim Abspielen **nicht** sichtbar mit, der Klang folgt | ✔? |
-| Punch in/out, „Copy touched controls to Loop/Song“, „Initialize Song from Pattern mode“ | ja | Einstanzen: Berühren eines Reglers bzw. Pattern-Tasters ersetzt dort die Aufnahme, Ende mit REC aus oder Stopp. „Initialize Song from Pattern mode“ (INIT SONG, zweimal tippen) und „Copy touched controls to Loop/Song“ (COPY TOUCHED) in ≡ › SONG EDIT (✔?) | ✔? |
+| Punch in/out, „Copy touched controls to Loop/Song“, „Initialize Song from Pattern mode“ | ja | Einstanzen: Berühren eines Reglers bzw. Pattern-Tasters ersetzt dort die Aufnahme, Ende mit REC aus oder Stopp. „Initialize Song from Pattern mode“ (INIT SONG, zweimal tippen), „Initialize Loop from Pattern mode“ (INIT LOOP) und „Copy touched controls to Loop/Song“ (COPY TOUCHED) in ≡ › SONG EDIT (✔?) | ✔? |
 | Loop über Songteil | ja | ja | ✔ |
 | Ende des Songs mit stillen Takten | nötig, Song läuft immer bis 999 | feste Songlänge | ≠ |
 | Export als Audio (AIFF/WAV) | Menüpunkt | WAV, maximal 8 Takte | ~ |
@@ -104,7 +104,7 @@ Legende: ✔ gleich · ✔? gleich laut Code und Host-Test, am Gerät noch nicht
 
 1. **Gerätetest Paket 3** (REC, PATTERN EDIT, Auto-Repeat).
 2. Gerätetest von Shuffle je Rack und Songlänge 999 (Song-Datei, BAR-Zähler).
-4. **Tap-Aufnahme**, „Initialize Loop from Pattern mode“, Alternativschalter in der Automation.
-   Gerätetest INIT SONG und COPY TOUCHED.
+4. **Tap-Aufnahme**.
+   Gerätetest INIT LOOP und Alternativschalter in der Automation.
 5. Regler auf dem Bildschirm sollen beim Abspielen der Automation mitlaufen.
 6. Sound-Details (Drum-Parameter je Klang, Slide-Sonderfälle) nicht auf Gleichheit geprüft; PCF-Muster nach Textbeschreibung nachgebaut.
