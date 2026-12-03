@@ -63,6 +63,11 @@ object Project {
         o.put("song", JSONArray().also { a ->
             for (bar in 0 until 64) a.put(iarr(4) { r -> Native.songPattern(bar, r) })
         })
+        // Song-Automation: flach als Tripel Position, Schluessel, Float-Bits
+        o.put("auto", JSONArray().also { a ->
+            val buf = IntArray(3)
+            for (i in 0 until Native.autoCount()) if (Native.autoAt(i, buf)) { a.put(buf[0]); a.put(buf[1]); a.put(buf[2]) }
+        })
         return o.toString()
     }
 
@@ -71,7 +76,7 @@ object Project {
         val o = JSONObject(text)
         require(o.optInt("v", 0) in 1..VERSION) { "Unbekanntes Dateiformat" }
         Native.resetProject()
-        st.bpm = o.getDouble("bpm").toFloat().coerceIn(60f, 180f); Native.setBpm(st.bpm)
+        st.bpm = o.getDouble("bpm").toFloat().coerceIn(20f, 500f); Native.setBpm(st.bpm)
         st.shuffle = o.getDouble("shuffle").toFloat().coerceIn(0f, 1f); Native.setShuffle(st.shuffle)
         Native.setFlam(o.optDouble("flam", 0.0).toFloat())
         Native.setAccentLevel(o.optDouble("accent", 1.0).toFloat())
@@ -121,6 +126,10 @@ object Project {
         for (bar in 0 until minOf(64, song.length())) {
             val row = song.getJSONArray(bar)
             for (r in 0 until minOf(4, row.length())) Native.setSongPattern(bar, r, row.getInt(r))
+        }
+        o.optJSONArray("auto")?.let { a ->
+            var i = 0
+            while (i + 2 < a.length()) { Native.autoAdd(a.getInt(i), a.getInt(i + 1), java.lang.Float.intBitsToFloat(a.getInt(i + 2))); i += 3 }
         }
         Native.setSongLen(o.getInt("songLen"))
         val lp = o.getJSONArray("loop")

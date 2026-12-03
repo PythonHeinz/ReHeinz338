@@ -93,6 +93,7 @@ private fun ReHeinzApp() {
             for (c in 0 until 4) st.chLevel[c] = Native.channelLevel(c)
             for (i in 0 until 4) st.fxLvl[i] = Native.fxLevel(i)
             st.gr = Native.gainReduction()
+            st.recOn = Native.recAuto()
             if (st.songMode) st.bar = Native.songBar()   // im Pattern-Modus bleibt die Taktanzeige stehen
             delay(30)
         }
@@ -110,6 +111,7 @@ private fun ReHeinzApp() {
     if (showUpdate) UpdateDialog { showUpdate = false }
     if (showExport) ExportDialog(st) { showExport = false }
     if (st.showSet) SetDialog(st, prefs) { st.showSet = false }
+    if (st.showEdit) PatternEditDialog(st) { st.showEdit = false }
 }
 
 /** Querformat: Transport oben; darunter WAND (ganze Maschine, Zoom-Panels) oder FOKUS (Rack-Leiste + ein Rack in voller Hoehe). */
@@ -174,9 +176,9 @@ private fun Stepper(label: String, text: String, z: Zone, onMinus: () -> Unit, o
             }
         } else Label(label, z.label)
         HRow(2.dp) {
-            Btn("-", false, z, Modifier.width(19.dp), h = 24.dp) { onMinus() }
+            Btn("-", false, z, Modifier.width(19.dp), h = 24.dp, repeat = true) { onMinus() }
             SevenSeg(text, 17.dp)
-            Btn("+", false, z, Modifier.width(19.dp), h = 24.dp) { onPlus() }
+            Btn("+", false, z, Modifier.width(19.dp), h = 24.dp, repeat = true) { onPlus() }
         }
     }
 }
@@ -229,7 +231,11 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
                 }
             }
             TransportKey(TKind.FF, z, Modifier.width(kw), h) { if (!st.songMode) return@TransportKey; val n = (st.bar + 10).coerceAtMost(st.songLen - 1); Native.setBar(n); st.bar = n }
-            TransportKey(TKind.REC, z, Modifier.width(kw), h) { android.widget.Toast.makeText(ctx, HW.T.recSoon, android.widget.Toast.LENGTH_SHORT).show() }
+            // Wie ReBirth: REC nimmt im SONG-Modus Pattern-Wechsel und Reglerbewegungen auf (Einstanzen beim Beruehren)
+            TransportKey(TKind.REC, z, Modifier.width(kw), h, on = st.recOn) {
+                if (!st.songMode) android.widget.Toast.makeText(ctx, HW.T.recNeedSong, android.widget.Toast.LENGTH_SHORT).show()
+                else { Native.setRecAuto(!Native.recAuto()); st.recOn = Native.recAuto() }
+            }
         }
     }
     val fBar: @Composable () -> Unit = {
@@ -296,6 +302,7 @@ private fun Transport(st: Studio, portrait: Boolean, onToggleWall: () -> Unit, o
                 SysKey(HW.T.wall, st.wall, 56.dp) { onToggleWall() }
                 SysKey(HW.T.update, false, 56.dp) { onUpdate() }
                 SysKey(HW.T.wavExp, false, 56.dp) { onExport() }
+                SysKey(HW.T.patEdit, st.showEdit, 56.dp) { st.showEdit = true }
                 Spacer(Modifier.weight(1f))
                 MiniStereoLeds(st.meterL, st.meterR, Modifier.width(30.dp).height(30.dp))
             }
@@ -408,6 +415,58 @@ private fun ExportDialog(st: Studio, onClose: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+
+/** PATTERN EDIT: Muster-Werkzeuge (SHIFT, RANDOM, ALTER, TRANSPOSE, CUT/COPY/PASTE) auf das gewaehlte Pattern eines Racks; eine Stufe UNDO. */
+@Composable
+private fun PatternEditDialog(st: Studio, onClose: () -> Unit) {
+    val z = HW.Transport
+    st.track()
+    val r = st.editRack
+    val sel = Native.selectedPattern(r)
+    var status by remember { mutableStateOf("Wirkt auf das gewählte Pattern des Racks. UNDO nimmt den letzten Schritt zurück.") }
+    var armClear by remember { mutableStateOf(false) }
+    fun done(name: String, ok: Boolean) {
+        armClear = false
+        st.bump()
+        status = if (ok) "$name: ${HW.T.rackNames[r]} ${"ABCD"[sel / 8]}${sel % 8 + 1}" else "$name ist hier nicht möglich."
+    }
+    HwDialog("PATTERN EDIT", onClose, {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (i in 0 until 4) Btn(HW.T.rackNames[i], r == i, z, Modifier.weight(1f), HW.C.keyActive, 30.dp, fill = true, textSize = 9f) { st.editRack = i; armClear = false }
+            }
+            DText("Pattern ${"ABCD"[sel / 8]}${sel % 8 + 1} · Länge ${Native.stepLen(r)}")
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Btn("SHIFT ◀", false, z, Modifier.weight(1f), h = 32.dp, repeat = true) { done("SHIFT ◀", Native.editShift(r, -1)) }
+                Btn("SHIFT ▶", false, z, Modifier.weight(1f), h = 32.dp, repeat = true) { done("SHIFT ▶", Native.editShift(r, 1)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Btn("RANDOM", false, z, Modifier.weight(1f), HW.C.ledAmber, 32.dp) { done("RANDOM", Native.editRandom(r)) }
+                Btn("ALTER", false, z, Modifier.weight(1f), HW.C.ledAmber, 32.dp) { done("ALTER", Native.editAlter(r)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                DText("TRANSP.")
+                for (n in intArrayOf(-12, -1, 1, 12)) Btn(if (n > 0) "+$n" else "$n", false, z, Modifier.weight(1f), h = 32.dp, repeat = (n == 1 || n == -1)) { done("TRANSPOSE $n", Native.editTranspose(r, n)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Btn("CUT", false, z, Modifier.weight(1f), h = 32.dp) { done("CUT", Native.editCut(r)) }
+                Btn("COPY", false, z, Modifier.weight(1f), h = 32.dp) { done("COPY", Native.editCopy(r)) }
+                Btn("PASTE", false, z, Modifier.weight(1f), h = 32.dp) { done("PASTE", Native.editPaste(r)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Btn("UNDO", false, z, Modifier.weight(1f), HW.C.ledGreen, 32.dp) { done("UNDO", Native.editUndo()) }
+                Btn("AUTO LÖSCHEN", armClear, z, Modifier.weight(1f), HW.C.ledRed, 32.dp, textSize = 9f) {
+                    if (!armClear) { armClear = true; status = "Alle aufgenommenen Reglerbewegungen löschen? Nochmal drücken." }
+                    else { Native.autoClear(); armClear = false; status = "Automation gelöscht." }
+                }
+            }
+            DText(status)
+        }
+    }) {
+        Btn("Schließen", false, z, Modifier.width(90.dp), h = 34.dp) { onClose() }
     }
 }
 

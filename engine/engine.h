@@ -4,7 +4,9 @@
 #pragma once
 #include <array>
 #include <atomic>
+#include <algorithm>
 #include <cstdint>
+#include <mutex>
 #include <vector>
 
 #include "drum808.h"
@@ -18,6 +20,12 @@ namespace rh {
 constexpr int kSteps = 16;
 constexpr int kPatterns = 32;  // 8 Pattern x 4 Baenke (A-D): Index = Bank*8 + Nr
 constexpr int kSongBars = 64;
+constexpr int kGridPerBar = 32;     // Automations-Raster: 32tel
+constexpr int kMaxAuto = 16384;     // Ereignisse im Song
+enum AutoKind { AK_FX = 1, AK_BASS, AK_DRUM, AK_GAIN, AK_PAN, AK_DLYSEND, AK_MUTE };
+/** Adresse eines automatisierbaren Reglers: Art, Rack/Kanal (a), Regler (b). */
+inline uint32_t autoKey(int kind, int a, int b) { return (static_cast<uint32_t>(kind) << 16) | (static_cast<uint32_t>(a & 255) << 8) | static_cast<uint32_t>(b & 255); }
+struct AutoEv { int pos; uint32_t key; float val; };
 enum Rack { RACK_BASS_A = 0, RACK_BASS_B, RACK_808, RACK_909, RACK_COUNT };
 enum Channel { CH_BASS_A = 0, CH_BASS_B, CH_808, CH_909, CH_COUNT };
 
@@ -149,6 +157,7 @@ public:
     // Pattern-Auswahl wirkt im Pattern-Modus am Anfang des Racks-Durchlaufs; steht der Takt, sofort.
     void selectPattern(int rack, int idx) {
         if (rack < 0 || rack >= RACK_COUNT || idx < 0 || idx >= kPatterns) return;
+        if (recAuto_.load() && songMode_.load()) punch_[rack].store(true);   // REC: Rack schreibt ab jetzt seine Pattern in den Song
         selPat_[rack].store(idx);
         if (!playing_.load()) playPat_[rack].store(idx);
     }
@@ -169,7 +178,7 @@ public:
     int stepLen(int rack) const { return stepLen_[rack & 3].load(); }
 
     // ---- Song: pro Takt ein Pattern je Rack; Loop-Bereich; Takt-Sprung ----
-    void setSongMode(bool on) { songMode_.store(on); }
+    void setSongMode(bool on) { songMode_.store(on); if (!on) setRecAuto(false); }
     bool songMode() const { return songMode_.load(); }
     void setSongPattern(int bar, int rack, int pat) {
         if (bar < 0 || bar >= kSongBars || rack < 0 || rack >= RACK_COUNT || pat < 0 || pat >= kPatterns) return;
@@ -206,6 +215,154 @@ public:
     void previewBass(int bass, int note) { bass_[bass & 1].noteOn(note, false, false); previewOff_[bass & 1] = static_cast<int64_t>(sr_ * 0.25f); }
     void previewDrum(int machine, int voice) { if (machine == 0) d808_.trigger(voice, 0.9f); else d909_.trigger(voice, 0.9f); }
 
+
+    // ---- Song-Automation (REC im Song-Modus) ----
+    /** REC scharf schalten (nur im Song-Modus). Beim Ausschalten und bei Stopp endet das Einstanzen. */
+    void setRecAuto(bool on) {
+        if (on && !songMode_.load()) on = false;
+        recAuto_.store(on);
+        if (!on) for (auto& p : punch_) p.store(false);
+    }
+    bool recAuto() const { return recAuto_.load(); }
+    /** Vom UI-Thread bei jeder Reglerbewegung: wird im Audio-Thread auf das 32tel-Raster gelegt. */
+    void touch(uint32_t key, float v) {
+        if (!playing_.load(std::memory_order_relaxed)) return;
+        const unsigned h = touchHead_.load(std::memory_order_relaxed);
+        if (h - touchTail_.load(std::memory_order_acquire) >= kTouchQ) return;
+        touchQ_[h % kTouchQ] = {0, key, v};
+        touchHead_.store(h + 1, std::memory_order_release);
+    }
+    int autoCount() { std::lock_guard<std::mutex> lk(autoMx_); return static_cast<int>(auto_.size()); }
+    bool autoAt(int i, int& pos, uint32_t& key, float& val) {
+        std::lock_guard<std::mutex> lk(autoMx_);
+        if (i < 0 || i >= static_cast<int>(auto_.size())) return false;
+        pos = auto_[i].pos; key = auto_[i].key; val = auto_[i].val;
+        return true;
+    }
+    /** Ereignis einfuegen (Laden); haelt die Liste nach Position sortiert. */
+    void autoAdd(int pos, uint32_t key, float val) {
+        std::lock_guard<std::mutex> lk(autoMx_);
+        autoInsert(pos, key, val);
+    }
+    void autoClear() { std::lock_guard<std::mutex> lk(autoMx_); auto_.clear(); }
+
+    // ---- Muster-Werkzeuge (Edit-Menue): wirken auf das gewaehlte Pattern des Racks, eine Stufe Rueckgaengig ----
+    bool editShift(int rack, int dir) {
+        if (!rackOk(rack)) return false;
+        snapshot(rack);
+        const int n = stepLen_[rack].load();
+        if (rack < 2) {
+            auto& a = bassSteps_[rack][selPat_[rack].load()];
+            uint16_t v[kSteps];
+            for (int i = 0; i < n; ++i) v[(i + (dir > 0 ? 1 : n - 1)) % n] = a[i].load();
+            for (int i = 0; i < n; ++i) a[i].store(v[i]);
+        } else {
+            DrumPattern& d = pat_[rack - 2][selPat_[rack].load()];
+            for (int k = 0; k <= D_COUNT; ++k) {
+                std::atomic<uint16_t>& m = (k == D_COUNT) ? d.accent : d.steps[k];
+                m.store(rotMask(m.load(), n, dir));
+            }
+        }
+        return true;
+    }
+    bool editTranspose(int rack, int semis) {
+        if (rack < 0 || rack > 1) return false;
+        snapshot(rack);
+        for (auto& st : bassSteps_[rack][selPat_[rack].load()]) {
+            const uint16_t v = st.load();
+            const int note = std::min(96, std::max(12, ((v >> 8) & 0x7F) + semis));
+            st.store(static_cast<uint16_t>((v & 0xFF) | (note << 8)));
+        }
+        return true;
+    }
+    bool editRandom(int rack) {
+        if (!rackOk(rack)) return false;
+        snapshot(rack);
+        const int n = stepLen_[rack].load();
+        if (rack < 2) {
+            auto& a = bassSteps_[rack][selPat_[rack].load()];
+            int root = 36;
+            for (int i = 0; i < kSteps; ++i) { const uint16_t v = a[i].load(); if (v & 1) { root = (v >> 8) & 0x7F; break; } }
+            root = std::min(60, std::max(24, root)) / 12 * 12 + (root % 12);
+            static const int sc[5] = {0, 3, 5, 7, 10};
+            for (int i = 0; i < kSteps; ++i) {
+                const bool gate = i < n && rnd01() < 0.62f;
+                int note = root + sc[rndInt(5)] + (rnd01() < 0.2f ? 12 : 0);
+                note = std::min(96, std::max(12, note));
+                a[i].store(packStep(gate, gate && rnd01() < 0.22f, gate && rnd01() < 0.14f, note));
+            }
+        } else {
+            DrumPattern& d = pat_[rack - 2][selPat_[rack].load()];
+            for (int v = 0; v < D_COUNT; ++v) {
+                uint16_t m = 0;
+                for (int i = 0; i < n; ++i) if (rnd01() < drumProb(v, i)) m |= static_cast<uint16_t>(1u << i);
+                d.steps[v].store(m);
+            }
+            uint16_t acc = 0;
+            for (int i = 0; i < n; ++i) if (rnd01() < 0.2f) acc |= static_cast<uint16_t>(1u << i);
+            d.accent.store(acc);
+        }
+        return true;
+    }
+    /** Alter: veraendert das vorhandene Muster nur leicht (einige Schritte). */
+    bool editAlter(int rack) {
+        if (!rackOk(rack)) return false;
+        snapshot(rack);
+        const int n = stepLen_[rack].load();
+        const int changes = 2 + rndInt(3);
+        if (rack < 2) {
+            auto& a = bassSteps_[rack][selPat_[rack].load()];
+            for (int c = 0; c < changes; ++c) {
+                const int i = rndInt(n);
+                uint16_t v = a[i].load();
+                const float r = rnd01();
+                if (r < 0.30f) v ^= 1;
+                else if (r < 0.65f) {
+                    static const int d[8] = {-12, -7, -5, -3, 3, 5, 7, 12};
+                    const int note = std::min(96, std::max(12, static_cast<int>((v >> 8) & 0x7F) + d[rndInt(8)]));
+                    v = static_cast<uint16_t>((v & 0xFF) | (note << 8));
+                } else if (r < 0.85f) v ^= 2;
+                else v ^= 4;
+                a[i].store(v);
+            }
+        } else {
+            DrumPattern& d = pat_[rack - 2][selPat_[rack].load()];
+            for (int c = 0; c < changes; ++c) {
+                const int i = rndInt(n), v = rndInt(D_COUNT + 1);
+                std::atomic<uint16_t>& m = (v == D_COUNT) ? d.accent : d.steps[v];
+                m.store(static_cast<uint16_t>(m.load() ^ (1u << i)));
+            }
+        }
+        return true;
+    }
+    bool editCopy(int rack) {
+        if (!rackOk(rack)) return false;
+        clipValid_ = true; clipBass_ = rack < 2;
+        readPattern(rack, clip_);
+        return true;
+    }
+    bool editCut(int rack) {
+        if (!editCopy(rack)) return false;
+        snapshot(rack);
+        clearPattern(rack);
+        return true;
+    }
+    bool editPaste(int rack) {
+        if (!rackOk(rack) || !clipValid_ || clipBass_ != (rack < 2)) return false;
+        snapshot(rack);
+        writePattern(rack, selPat_[rack].load(), clip_);
+        return true;
+    }
+    bool editHasClip(int rack) const { return clipValid_ && clipBass_ == (rack >= 0 && rack < 2); }
+    bool editUndo() {
+        if (!snap_.valid) return false;
+        writePattern(snap_.rack, snap_.pat, snap_.d);
+        snap_.valid = false;
+        return true;
+    }
+    bool editCanUndo() const { return snap_.valid; }
+    void setEditSeed(uint32_t s) { rng_ = s ? s : 1u; }
+
     // ---- Aufnahme (fuer den WAV-Export): beginnt am naechsten Taktanfang, endet nach 'bars' Takten ----
     // Zustand: 0 leer, 1 bereit, 2 nimmt auf, 3 fertig.
     bool startRecord(int bars) {
@@ -241,6 +398,7 @@ public:
             }
             if (stopReq_.exchange(false)) {
                 playing_.store(false);
+                setRecAuto(false);
                 bass_[0].noteOff();
                 bass_[1].noteOff();
                 curStep_.store(-1);
@@ -248,6 +406,7 @@ public:
             }
             if (playing_.load(std::memory_order_relaxed)) {
                 while (static_cast<double>(pos_) >= nextAt_) fireStep();
+                if (halfPending_ && static_cast<double>(pos_) >= halfAt_) { halfPending_ = false; processGrid(bar_ * kGridPerBar + (static_cast<int>(tick_ - 1) % 16) * 2 + 1, false); }
                 for (int b = 0; b < 2; ++b)
                     if (gateOffAt_[b] >= 0 && pos_ >= gateOffAt_[b]) {
                         bass_[b].noteOff();
@@ -328,9 +487,13 @@ private:
             }
         }
         bar = std::min(kSongBars - 1, std::max(0, bar));
+        discont_ = (tick_ == 0) || jr >= 0 || bar != bar_ + 1;
         bar_ = bar;
         songBar_.store(bar);
         if (ended) stopReq_.store(true);
+        else if (recAuto_.load(std::memory_order_relaxed) && songMode_.load())
+            for (int r = 0; r < RACK_COUNT; ++r)
+                if (punch_[r].load(std::memory_order_relaxed)) song_[bar_][r].store(static_cast<uint8_t>(selPat_[r].load()));
         return ended;
     }
 
@@ -369,6 +532,7 @@ public:
             delaySend_[r].store(0.f); gain_[r].store(0.8f); setPan(r, defPan[r]);
         }
         compMaster_.store(true);
+        autoClear(); setRecAuto(false); snap_.valid = false;
         static const float b303[P303_COUNT] = {0.35f, 0.6f, 0.6f, 0.4f, 0.7f, 0.f, 0.5f, 0.8f};
         for (auto& s : bass_) for (int i = 0; i < P303_COUNT; ++i) s.setParam(i, b303[i]);
         for (int v = 0; v < D_COUNT; ++v) {
@@ -394,6 +558,7 @@ private:
         fx_.setStep(t);
         if (stepLog) stepLog->push_back(static_cast<int64_t>(nextAt_ + 0.5));
         const bool ended = (s16 == 0) ? onBar() : false;
+        if (!ended) processGrid(bar_ * kGridPerBar + s16 * 2, s16 == 0 && discont_);
 
         int local[RACK_COUNT];
         for (int r = 0; r < RACK_COUNT; ++r) {
@@ -434,9 +599,111 @@ private:
                     }
             }
         }
+        halfAt_ = nextAt_ + len * 0.5;
+        halfPending_ = !ended;
         nextAt_ += len;
         ++tick_;
     }
+
+    // ---- Automation: Audio-Thread ----
+    static constexpr unsigned kTouchQ = 256;
+    struct Touch { int pad; uint32_t key; float val; };
+    struct Act { uint32_t key; int lastGrid; int64_t lastPos; bool used; };
+
+    bool keyActive(uint32_t key) const {
+        for (const Act& a : act_) if (a.used && a.key == key && pos_ - a.lastPos < static_cast<int64_t>(sr_ * 0.3)) return true;
+        return false;
+    }
+    void autoInsert(int pos, uint32_t key, float val) {   // autoMx_ gehalten
+        if (static_cast<int>(auto_.size()) >= kMaxAuto) return;
+        auto it = std::upper_bound(auto_.begin(), auto_.end(), pos, [](int p, const AutoEv& e) { return p < e.pos; });
+        auto_.insert(it, AutoEv{pos, key, val});
+    }
+    void applyAuto(uint32_t key, float v) {
+        const int kind = static_cast<int>(key >> 16), a = static_cast<int>((key >> 8) & 255), b = static_cast<int>(key & 255);
+        switch (kind) {
+            case AK_FX: fx_.set(b, v); break;
+            case AK_BASS: bass_[a & 1].setParam(b, v); break;
+            case AK_DRUM: setDrumParam(a & 1, b >> 4, b & 15, v); break;
+            case AK_GAIN: setGain(a, v); break;
+            case AK_PAN: setPan(a, v); break;
+            case AK_DLYSEND: setDelaySend(a, v); break;
+            case AK_MUTE: setMute(a, v > 0.5f); break;
+            default: break;
+        }
+    }
+    void processGrid(int g, bool chase) {
+        // Reglerbewegungen aus der Warteschlange: Zeitstempel fuer 'Hand am Regler', bei REC ins Raster schreiben
+        const bool rec = recAuto_.load(std::memory_order_relaxed) && songMode_.load(std::memory_order_relaxed);
+        for (Act& a : act_) if (a.used && pos_ - a.lastPos > static_cast<int64_t>(sr_ * 0.6)) a.used = false;
+        unsigned t = touchTail_.load(std::memory_order_relaxed);
+        const unsigned h = touchHead_.load(std::memory_order_acquire);
+        if (t != h) {
+            std::unique_lock<std::mutex> lk(autoMx_, std::try_to_lock);
+            if (lk.owns_lock() || !rec) {
+                for (; t != h; ++t) {
+                    const Touch tc = touchQ_[t % kTouchQ];
+                    Act* slot = nullptr;
+                    for (Act& a : act_) if (a.used && a.key == tc.key) { slot = &a; break; }
+                    const bool fresh = slot && pos_ - slot->lastPos < static_cast<int64_t>(sr_ * 0.3);
+                    if (!slot) for (Act& a : act_) if (!a.used) { slot = &a; break; }
+                    if (!slot) slot = &act_[0];
+                    const int from = (fresh && slot->lastGrid < g) ? slot->lastGrid + 1 : g;
+                    if (rec && lk.owns_lock()) {
+                        auto_.erase(std::remove_if(auto_.begin(), auto_.end(), [&](const AutoEv& e) { return e.key == tc.key && e.pos >= from && e.pos <= g; }), auto_.end());
+                        autoInsert(g, tc.key, tc.val);
+                    }
+                    slot->key = tc.key; slot->lastGrid = g; slot->lastPos = pos_; slot->used = true;
+                }
+                touchTail_.store(t, std::memory_order_release);
+            }
+        }
+        if (!songMode_.load(std::memory_order_relaxed)) return;
+        std::unique_lock<std::mutex> lk(autoMx_, std::try_to_lock);
+        if (!lk.owns_lock() || auto_.empty()) return;
+        if (chase) {
+            // nach Sprung/Start: zuletzt gueltigen Wert jedes Reglers vor dieser Position setzen
+            for (const AutoEv& e : auto_) { if (e.pos >= g) break; if (!keyActive(e.key)) applyAuto(e.key, e.val); }
+        }
+        auto lo = std::lower_bound(auto_.begin(), auto_.end(), g, [](const AutoEv& e, int p) { return e.pos < p; });
+        for (; lo != auto_.end() && lo->pos == g; ++lo) if (!keyActive(lo->key)) applyAuto(lo->key, lo->val);
+    }
+
+    // ---- Muster-Werkzeuge: Hilfen ----
+    struct PatData { uint16_t v[16]; uint16_t acc; };
+    struct Snap { bool valid = false; int rack = 0, pat = 0; PatData d; };
+    static bool rackOk(int r) { return r >= 0 && r < RACK_COUNT; }
+    static uint16_t rotMask(uint16_t m, int n, int dir) {
+        const uint16_t mask = static_cast<uint16_t>(n >= 16 ? 0xFFFFu : ((1u << n) - 1u));
+        const uint16_t lo = m & mask, hi = m & static_cast<uint16_t>(~mask);
+        const uint16_t r = dir > 0 ? static_cast<uint16_t>(((lo << 1) | (lo >> (n - 1))) & mask) : static_cast<uint16_t>(((lo >> 1) | (lo << (n - 1))) & mask);
+        return static_cast<uint16_t>(hi | r);
+    }
+    uint32_t rndNext() { rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5; return rng_; }
+    float rnd01() { return (rndNext() >> 8) * (1.f / 16777216.f); }
+    int rndInt(int n) { return static_cast<int>(rndNext() % static_cast<uint32_t>(std::max(1, n))); }
+    static float drumProb(int v, int i) {
+        const bool beat = i % 4 == 0, off = i % 4 == 2;
+        switch (v) {
+            case D_BD: return beat ? 0.85f : 0.12f;
+            case D_SD: return (i == 4 || i == 12) ? 0.85f : 0.08f;
+            case D_CH: return i % 2 == 0 ? 0.85f : 0.25f;
+            case D_OH: return off ? 0.3f : 0.03f;
+            case D_CP: return i == 12 ? 0.3f : 0.04f;
+            case D_CY: return i == 0 ? 0.15f : 0.02f;
+            default: return 0.06f;
+        }
+    }
+    void readPattern(int rack, PatData& d) const { readPatternAt(rack, selPat_[rack].load(), d); }
+    void readPatternAt(int rack, int pat, PatData& d) const {
+        if (rack < 2) { for (int i = 0; i < kSteps; ++i) d.v[i] = bassSteps_[rack][pat][i].load(); d.acc = 0; }
+        else { const DrumPattern& p = pat_[rack - 2][pat]; for (int i = 0; i < D_COUNT; ++i) d.v[i] = p.steps[i].load(); for (int i = D_COUNT; i < 16; ++i) d.v[i] = 0; d.acc = p.accent.load(); }
+    }
+    void writePattern(int rack, int pat, const PatData& d) {
+        if (rack < 2) { for (int i = 0; i < kSteps; ++i) bassSteps_[rack][pat][i].store(d.v[i]); }
+        else { DrumPattern& p = pat_[rack - 2][pat]; for (int i = 0; i < D_COUNT; ++i) p.steps[i].store(d.v[i]); p.accent.store(d.acc); }
+    }
+    void snapshot(int rack) { snap_.valid = true; snap_.rack = rack; snap_.pat = selPat_[rack].load(); readPatternAt(rack, snap_.pat, snap_.d); }
 
     void loadDemo() {
         // 808: Snare/Clap/Hats; 909: Bassdrum vier auf den Boden und offene Hats
@@ -492,6 +759,21 @@ private:
     int64_t gateOffAt_[2] = {-1, -1};
     int64_t previewOff_[2] = {0, 0};
     bool slidePending_[2] = {false, false};
+    // Automation
+    std::mutex autoMx_;
+    std::vector<AutoEv> auto_;
+    Touch touchQ_[kTouchQ] = {};
+    std::atomic<unsigned> touchHead_{0}, touchTail_{0};
+    std::atomic<bool> recAuto_{false};
+    std::atomic<bool> punch_[RACK_COUNT] = {};
+    Act act_[8] = {};
+    double halfAt_ = 0.0;
+    bool halfPending_ = false, discont_ = false;
+    // Muster-Werkzeuge
+    Snap snap_;
+    PatData clip_ = {};
+    bool clipValid_ = false, clipBass_ = true;
+    uint32_t rng_ = 2463534242u;
 };
 
 }  // namespace rh

@@ -50,6 +50,9 @@ class Studio {
     var showSet by mutableStateOf(false)       // SET-Dialog (Projekt)
     var songEdit by mutableStateOf(false)      // SONG-EDIT-Feld (TAKT, Songlänge)
     var songOpen by mutableStateOf(false)      // Song/Loop-Zeile der Transportleiste
+    var recOn by mutableStateOf(false)         // REC (Song-Automation) scharf
+    var showEdit by mutableStateOf(false)      // Dialog PATTERN EDIT
+    var editRack by mutableIntStateOf(0)       // Ziel-Rack der Muster-Werkzeuge
     fun bump() { rev++ }
     /** Liest 'rev', damit der aufrufende Composable bei Aenderungen neu gezeichnet wird. */
     fun track(): Int = rev

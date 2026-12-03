@@ -455,6 +455,148 @@ int main(int argc, char** argv) {
         CHECK(std::fabs(r0 - r9) > 1.0 && std::fabs(r0 - r5) > 1.0, "PCF: verschiedene Muster klingen verschieden");
     }
 
+    // 17) Song-Automation (REC), Pattern-Aufnahme im Song, Muster-Werkzeuge
+    {
+        const int sr = 48000;
+        // ein Takt bei 120 bpm = 2 s = 96000 Samples
+        auto run = [&](rh::Engine& q, int frames) { std::vector<float> b(size_t(frames) * 2); q.render(b.data(), frames); };
+        const uint32_t kCut = rh::autoKey(rh::AK_BASS, 0, rh::P303_CUTOFF);
+        {
+            rh::Engine q{float(sr)};
+            q.setBpm(120.f); q.setSongMode(true); q.setSongLen(4); q.setBar(0);
+            q.setRecAuto(true);
+            CHECK(q.recAuto(), "REC: im Song-Modus scharf");
+            q.touch(kCut, 0.9f);
+            CHECK(q.autoCount() == 0, "Touch ohne laufenden Takt wird nicht aufgenommen");
+            q.setPlaying(true);
+            run(q, sr / 10);                       // 100 ms: erster Schritt gefeuert
+            q.bass(0).setParam(rh::P303_CUTOFF, 0.3f);
+            q.touch(kCut, 0.31f);
+            run(q, sr / 5);
+            q.touch(kCut, 0.62f);
+            run(q, sr / 10);
+            CHECK(q.autoCount() >= 2, "REC: Reglerbewegungen werden aufgenommen");
+            int p0 = 0; uint32_t k0 = 0; float v0 = 0; q.autoAt(0, p0, k0, v0);
+            CHECK(k0 == kCut && p0 >= 0 && p0 < rh::kGridPerBar, "REC: Ereignis im ersten Takt, Schluessel passt");
+            // sortiert
+            bool sorted = true; int last = -1;
+            for (int i = 0; i < q.autoCount(); ++i) { int p = 0; uint32_t k = 0; float v = 0; q.autoAt(i, p, k, v); sorted = sorted && p >= last; last = p; }
+            CHECK(sorted, "REC: Ereignisse nach Position sortiert");
+            q.setPlaying(false); run(q, 2000);
+            CHECK(!q.recAuto(), "Stopp nimmt REC zurueck");
+            // Wiedergabe: Regler auf 0 setzen, ab Takt 1 abspielen -> Automation setzt ihn wieder
+            q.bass(0).setParam(rh::P303_CUTOFF, 0.05f);
+            q.setBar(0); q.setPlaying(true);
+            run(q, sr * 2 / 3);
+            const float c = q.bass(0).param(rh::P303_CUTOFF);
+            std::printf("   Cutoff nach Wiedergabe: %.3f\n", c);
+            CHECK(c > 0.25f, "Wiedergabe: Automation setzt den Regler im Song-Modus");
+            // Sprung nach hinten: Chase setzt den zuletzt gueltigen Wert, auch wenn das Ereignis vor der Position liegt
+            q.setPlaying(false); run(q, 2000);
+            q.bass(0).setParam(rh::P303_CUTOFF, 0.05f);
+            q.setBar(1); q.setPlaying(true); run(q, 4000);
+            CHECK(q.bass(0).param(rh::P303_CUTOFF) > 0.5f, "Sprung/Start in spaeteren Takt: letzter Wert wird nachgefuehrt");
+            // Pattern-Modus: keine Automation
+            q.setPlaying(false); run(q, 2000);
+            q.setSongMode(false);
+            q.bass(0).setParam(rh::P303_CUTOFF, 0.05f);
+            q.setBar(0); q.setPlaying(true); run(q, sr);
+            CHECK(std::fabs(q.bass(0).param(rh::P303_CUTOFF) - 0.05f) < 1e-4f, "Pattern-Modus: Automation wird nicht abgespielt");
+            q.setPlaying(false); run(q, 2000);
+            q.autoClear();
+            CHECK(q.autoCount() == 0, "autoClear leert die Automation");
+        }
+        {   // Einstanzen: bestehende Ereignisse im beruehrten Bereich werden ersetzt, ausserhalb bleiben sie
+            rh::Engine q{float(sr)};
+            q.setBpm(120.f); q.setSongMode(true); q.setSongLen(4);
+            for (int g = 0; g < 64; g += 4) q.autoAdd(g, kCut, 0.2f);
+            const int before = q.autoCount();
+            q.setRecAuto(true); q.setPlaying(true);
+            run(q, sr / 20);
+            for (int i = 0; i < 6; ++i) { q.touch(kCut, 0.8f); run(q, sr / 12); }
+            int in = 0, old = 0;
+            for (int i = 0; i < q.autoCount(); ++i) { int p = 0; uint32_t k = 0; float v = 0; q.autoAt(i, p, k, v); if (v > 0.7f) ++in; else if (p >= 40) ++old; }
+            CHECK(in >= 3, "Einstanzen: neue Werte aufgenommen");
+            CHECK(old >= 5 && q.autoCount() <= before + in, "Einstanzen: alte Ereignisse ausserhalb bleiben, im beruehrten Bereich ersetzt");
+        }
+        {   // Pattern-Wechsel werden im Song aufgenommen
+            rh::Engine q{float(sr)};
+            q.setBpm(120.f); q.setSongMode(true); q.setSongLen(4);
+            q.setRecAuto(true); q.setPlaying(true);
+            run(q, sr / 2);                        // mitten in Takt 1
+            q.selectPattern(2, 5);                 // Rack 808 -> Pattern 6 ab naechstem Taktanfang
+            run(q, sr * 4);                        // bis 4,5 s = mitten in Takt 3
+            q.setPlaying(false); run(q, 2000);
+            CHECK(q.songPattern(0, 2) == 0 && q.songPattern(1, 2) == 5 && q.songPattern(2, 2) == 5, "REC im Song: Pattern-Wechsel ab dem naechsten Taktanfang, danach gehalten");
+            CHECK(q.songPattern(1, 0) == 0 && q.songPattern(1, 1) == 0, "REC im Song: andere Racks bleiben unberuehrt");
+        }
+        {   // REC nur im Song-Modus
+            rh::Engine q{float(sr)};
+            q.setRecAuto(true);
+            CHECK(!q.recAuto(), "REC im Pattern-Modus nicht scharf");
+        }
+        {   // Muster-Werkzeuge
+            rh::Engine q{float(sr)};
+            q.setEditSeed(12345);
+            q.clearPattern(0);
+            q.setBassStep(0, 0, rh::packStep(true, true, false, 40));
+            q.setBassStep(0, 3, rh::packStep(true, false, true, 43));
+            q.selectPattern(0, 0);
+            CHECK(q.editShift(0, +1) && (q.bassStep(0, 1) & 1) && ((q.bassStep(0, 1) >> 8) == 40) && (q.bassStep(0, 4) & 1), "SHIFT >: Schritte rutschen um einen nach hinten");
+            CHECK(!(q.bassStep(0, 0) & 1), "SHIFT >: Schritt 1 danach leer");
+            q.editShift(0, -1);
+            CHECK((q.bassStep(0, 0) & 1) && (q.bassStep(0, 3) & 1), "SHIFT <: zurueck");
+            q.setBassStep(0, 15, rh::packStep(true, false, false, 50));
+            q.editShift(0, +1);
+            CHECK((q.bassStep(0, 0) & 1) && ((q.bassStep(0, 0) >> 8) == 50), "SHIFT >: letzter Schritt rotiert nach vorn (Ring)");
+            CHECK(q.editCanUndo() && q.editUndo() && (q.bassStep(0, 0) & 1) && ((q.bassStep(0, 0) >> 8) == 40) && (q.bassStep(0, 15) & 1) && ((q.bassStep(0, 15) >> 8) == 50), "UNDO stellt das Muster vor dem letzten Werkzeug wieder her");
+            q.editTranspose(0, 12);
+            CHECK(((q.bassStep(0, 0) >> 8) == 52) && ((q.bassStep(0, 3) >> 8) == 55) && (q.bassStep(0, 0) & 2), "TRANSPOSE +12: Noten hoch, Gate/Accent bleiben");
+            for (int i = 0; i < 12; ++i) q.editTranspose(0, 12);
+            CHECK(((q.bassStep(0, 0) >> 8) <= 96), "TRANSPOSE: bleibt im Notenbereich");
+            CHECK(!q.editTranspose(2, 1), "TRANSPOSE: Drums nicht moeglich");
+            // Drums: Shift rotiert Masken, Laenge beachtet
+            q.clearPattern(2); q.selectPattern(2, 0);
+            q.setDrumStep(0, rh::D_BD, 0, true); q.setDrumStep(0, rh::D_BD, 8, true);
+            q.setStepLen(2, 8);
+            q.editShift(2, -1);
+            CHECK(q.drumStep(0, rh::D_BD, 7) && q.drumStep(0, rh::D_BD, 8) && !q.drumStep(0, rh::D_BD, 0), "SHIFT Drums: rotiert innerhalb der Pattern-Laenge, Rest unberuehrt");
+            q.setStepLen(2, 16);
+            // Random: aendert, Seed-bestimmt, Gate-Dichte plausibel
+            q.selectPattern(1, 0); q.clearPattern(1);
+            int gates = 0;
+            for (int rep = 0; rep < 20; ++rep) { q.editRandom(1); for (int i = 0; i < 16; ++i) gates += q.bassStep(1, i) & 1; }
+            std::printf("   RANDOM Gates im Mittel: %.1f von 16\n", gates / 20.0);
+            CHECK(gates > 20 * 5 && gates < 20 * 14, "RANDOM Bass: Gate-Dichte plausibel");
+            bool inRange = true;
+            for (int i = 0; i < 16; ++i) { int n = q.bassStep(1, i) >> 8; inRange = inRange && n >= 12 && n <= 96; }
+            CHECK(inRange, "RANDOM Bass: Noten im Bereich");
+            q.selectPattern(3, 0); q.clearPattern(3);
+            q.editRandom(3);
+            int hits = 0; for (int v = 0; v < rh::D_COUNT; ++v) for (int i = 0; i < 16; ++i) hits += q.drumStep(1, v, i);
+            CHECK(hits > 6, "RANDOM Drums: Muster erzeugt");
+            // Alter: kleine Aenderung
+            q.setBassStep(0, 5, 0); q.selectPattern(0, 0);
+            uint16_t b0[16]; for (int i = 0; i < 16; ++i) b0[i] = q.bassStep(0, i);
+            q.editAlter(0);
+            int diff = 0; for (int i = 0; i < 16; ++i) diff += b0[i] != q.bassStep(0, i);
+            CHECK(diff >= 1 && diff <= 5, "ALTER: veraendert einige wenige Schritte");
+            // Copy / Paste / Cut
+            q.selectPattern(0, 0); q.editCopy(0);
+            q.selectPattern(0, 1); q.clearPattern(0);
+            CHECK(q.editHasClip(0) && !q.editHasClip(2), "Zwischenablage: Bass-Muster nur fuer Bass");
+            CHECK(q.editPaste(0) && (q.bassStep(0, 0) & 1) == (b0[0] & 1 ? (q.bassStep(0, 0) & 1) : 0) , "PASTE: fuegt ein");
+            uint16_t a[16], c[16]; q.selectPattern(0, 0); for (int i = 0; i < 16; ++i) a[i] = q.bassStep(0, i);
+            q.selectPattern(0, 1); for (int i = 0; i < 16; ++i) c[i] = q.bassStep(0, i);
+            bool same = true; for (int i = 0; i < 16; ++i) same = same && a[i] == c[i];
+            CHECK(same, "PASTE: Inhalt identisch mit Quelle");
+            CHECK(!q.editPaste(2), "PASTE: Bass-Inhalt nicht in Drum-Rack");
+            q.editCut(0);
+            bool empty = true; for (int i = 0; i < 16; ++i) empty = empty && !(q.bassStep(0, i) & 1);
+            CHECK(empty && q.editUndo() && (q.bassStep(0, 0) & 1) == (c[0] & 1), "CUT leert, UNDO bringt zurueck");
+        }
+    }
+
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;
 }

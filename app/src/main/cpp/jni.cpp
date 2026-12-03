@@ -3,6 +3,7 @@
 #include <jni.h>
 #include <oboe/Oboe.h>
 
+#include <cstring>
 #include <memory>
 #include <mutex>
 
@@ -97,7 +98,7 @@ JNIEXPORT void JNICALL FN(setShuffle)(JNIEnv*, jobject, jfloat v) {
     if (auto* e = g.engine()) e->setShuffle(v);
 }
 JNIEXPORT void JNICALL FN(setGain)(JNIEnv*, jobject, jint ch, jfloat v) {
-    if (auto* e = g.engine()) e->setGain(ch, v);
+    if (auto* e = g.engine()) { e->setGain(ch, v); e->touch(rh::autoKey(rh::AK_GAIN, ch, 0), v); }
 }
 JNIEXPORT jint JNICALL FN(currentStep)(JNIEnv*, jobject) {
     auto* e = g.engine();
@@ -112,7 +113,7 @@ JNIEXPORT jint JNICALL FN(getBassStep)(JNIEnv*, jobject, jint bass, jint step) {
     return e ? e->bassStep(bass, step) : 0;
 }
 JNIEXPORT void JNICALL FN(setBassParam)(JNIEnv*, jobject, jint bass, jint id, jfloat v) {
-    if (auto* e = g.engine()) e->bass(bass).setParam(id, v);
+    if (auto* e = g.engine()) { e->bass(bass).setParam(id, v); e->touch(rh::autoKey(rh::AK_BASS, bass, id), v); }
 }
 JNIEXPORT jfloat JNICALL FN(getBassParam)(JNIEnv*, jobject, jint bass, jint id) {
     auto* e = g.engine();
@@ -137,14 +138,17 @@ JNIEXPORT jboolean JNICALL FN(getDrumAccent)(JNIEnv*, jobject, jint machine, jin
     return e ? e->drumAccentStep(machine, step) : false;
 }
 JNIEXPORT void JNICALL FN(setDrumParam)(JNIEnv*, jobject, jint machine, jint voice, jint id, jfloat v) {
-    if (auto* e = g.engine()) e->setDrumParam(machine, voice, id, v);
+    if (auto* e = g.engine()) { e->setDrumParam(machine, voice, id, v); e->touch(rh::autoKey(rh::AK_DRUM, machine, (voice << 4) | id), v); }
 }
 JNIEXPORT void JNICALL FN(previewDrum)(JNIEnv*, jobject, jint machine, jint voice) {
     if (auto* e = g.engine()) e->previewDrum(machine, voice);
 }
 
 JNIEXPORT void JNICALL FN(setFx)(JNIEnv*, jobject, jint id, jfloat v) {
-    if (auto* e = g.engine()) e->fx().set(id, v);
+    if (auto* e = g.engine()) {
+        e->fx().set(id, v);
+        if (id != rh::FX_PCF_ON && id != rh::FX_DIST_ON && id != rh::FX_DLY_ON && id != rh::FX_COMP_ON) e->touch(rh::autoKey(rh::AK_FX, 0, id), v);
+    }
 }
 JNIEXPORT jfloat JNICALL FN(getFx)(JNIEnv*, jobject, jint id) {
     auto* e = g.engine();
@@ -181,7 +185,7 @@ JNIEXPORT void JNICALL FN(copyPattern)(JNIEnv*, jobject, jint rack, jint dst) {
     if (auto* e = g.engine()) e->copyPattern(rack, dst);
 }
 JNIEXPORT void JNICALL FN(setMute)(JNIEnv*, jobject, jint ch, jboolean on) {
-    if (auto* e = g.engine()) e->setMute(ch, on);
+    if (auto* e = g.engine()) { e->setMute(ch, on); e->touch(rh::autoKey(rh::AK_MUTE, ch, 0), on ? 1.f : 0.f); }
 }
 JNIEXPORT void JNICALL FN(setSolo)(JNIEnv*, jobject, jint ch, jboolean on) {
     if (auto* e = g.engine()) e->setSolo(ch, on);
@@ -234,14 +238,14 @@ JNIEXPORT jint JNICALL FN(recCopy)(JNIEnv* env, jobject, jfloatArray dst) {
 }
 
 JNIEXPORT void JNICALL FN(setPan)(JNIEnv*, jobject, jint ch, jfloat v) {
-    if (auto* e = g.engine()) e->setPan(ch, v);
+    if (auto* e = g.engine()) { e->setPan(ch, v); e->touch(rh::autoKey(rh::AK_PAN, ch, 0), v); }
 }
 JNIEXPORT jfloat JNICALL FN(getPan)(JNIEnv*, jobject, jint ch) {
     auto* e = g.engine();
     return e ? e->pan(ch) : 0.5f;
 }
 JNIEXPORT void JNICALL FN(setDelaySend)(JNIEnv*, jobject, jint ch, jfloat v) {
-    if (auto* e = g.engine()) e->setDelaySend(ch, v);
+    if (auto* e = g.engine()) { e->setDelaySend(ch, v); e->touch(rh::autoKey(rh::AK_DLYSEND, ch, 0), v); }
 }
 JNIEXPORT jfloat JNICALL FN(getDelaySend)(JNIEnv*, jobject, jint ch) {
     auto* e = g.engine();
@@ -394,5 +398,33 @@ JNIEXPORT jfloat JNICALL FN(channelLevel)(JNIEnv*, jobject, jint ch) {
     auto* e = g.engine();
     return e ? e->channelLevel(ch) : 0.f;
 }
+
+
+// ---- Song-Automation und Muster-Werkzeuge ----
+JNIEXPORT void JNICALL FN(setRecAuto)(JNIEnv*, jobject, jboolean on) { if (auto* e = g.engine()) e->setRecAuto(on); }
+JNIEXPORT jboolean JNICALL FN(recAuto)(JNIEnv*, jobject) { auto* e = g.engine(); return e && e->recAuto(); }
+JNIEXPORT jint JNICALL FN(autoCount)(JNIEnv*, jobject) { auto* e = g.engine(); return e ? e->autoCount() : 0; }
+/** out[0] = Position, out[1] = Schluessel, out[2] = Wert als Float-Bits. */
+JNIEXPORT jboolean JNICALL FN(autoAt)(JNIEnv* env, jobject, jint i, jintArray out) {
+    auto* e = g.engine();
+    int pos; uint32_t key; float val;
+    if (!e || !e->autoAt(i, pos, key, val)) return JNI_FALSE;
+    int32_t b[3] = {pos, static_cast<int32_t>(key), 0};
+    std::memcpy(&b[2], &val, sizeof(float));
+    env->SetIntArrayRegion(out, 0, 3, b);
+    return JNI_TRUE;
+}
+JNIEXPORT void JNICALL FN(autoAdd)(JNIEnv*, jobject, jint pos, jint key, jfloat val) { if (auto* e = g.engine()) e->autoAdd(pos, static_cast<uint32_t>(key), val); }
+JNIEXPORT void JNICALL FN(autoClear)(JNIEnv*, jobject) { if (auto* e = g.engine()) e->autoClear(); }
+JNIEXPORT jboolean JNICALL FN(editShift)(JNIEnv*, jobject, jint rack, jint dir) { auto* e = g.engine(); return e && e->editShift(rack, dir); }
+JNIEXPORT jboolean JNICALL FN(editTranspose)(JNIEnv*, jobject, jint rack, jint semis) { auto* e = g.engine(); return e && e->editTranspose(rack, semis); }
+JNIEXPORT jboolean JNICALL FN(editRandom)(JNIEnv*, jobject, jint rack) { auto* e = g.engine(); return e && e->editRandom(rack); }
+JNIEXPORT jboolean JNICALL FN(editAlter)(JNIEnv*, jobject, jint rack) { auto* e = g.engine(); return e && e->editAlter(rack); }
+JNIEXPORT jboolean JNICALL FN(editCopy)(JNIEnv*, jobject, jint rack) { auto* e = g.engine(); return e && e->editCopy(rack); }
+JNIEXPORT jboolean JNICALL FN(editCut)(JNIEnv*, jobject, jint rack) { auto* e = g.engine(); return e && e->editCut(rack); }
+JNIEXPORT jboolean JNICALL FN(editPaste)(JNIEnv*, jobject, jint rack) { auto* e = g.engine(); return e && e->editPaste(rack); }
+JNIEXPORT jboolean JNICALL FN(editHasClip)(JNIEnv*, jobject, jint rack) { auto* e = g.engine(); return e && e->editHasClip(rack); }
+JNIEXPORT jboolean JNICALL FN(editUndo)(JNIEnv*, jobject) { auto* e = g.engine(); return e && e->editUndo(); }
+JNIEXPORT jboolean JNICALL FN(editCanUndo)(JNIEnv*, jobject) { auto* e = g.engine(); return e && e->editCanUndo(); }
 
 }  // extern "C"

@@ -33,6 +33,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.drawWithContent
@@ -248,10 +250,24 @@ fun SevenSeg(text: String, height: Dp) {
 
 /** Kompakter 3D-Taster in dunklem Schacht. Zustand 'on' = gedrueckt + LED-Punkt in 'onColor'; fill = Taster ganz einfaerben (Reiter, Auswahl). */
 @Composable
-fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, onColor: Color = HW.C.keyActive, h: Dp = HW.S.keyHeight, fill: Boolean = false, textSize: Float = HW.S.key.toFloat(), glow: Pair<Color, Color>? = null, glowText: Color? = null, onClick: () -> Unit) {
+fun Btn(text: String, on: Boolean, zone: Zone, modifier: Modifier = Modifier, onColor: Color = HW.C.keyActive, h: Dp = HW.S.keyHeight, fill: Boolean = false, textSize: Float = HW.S.key.toFloat(), glow: Pair<Color, Color>? = null, glowText: Color? = null, repeat: Boolean = false, onClick: () -> Unit) {
     val inset = HW.G.buttonInsetPadding.dp
     val outer = if (h.isSpecified) modifier.height(h) else modifier
-    Box(outer.background(HW.C.shaft, RoundedCornerShape(3.dp)).clickable(onClick = onClick).padding(inset)) {
+    val click by rememberUpdatedState(onClick)
+    val press = if (repeat) Modifier.pointerInput(Unit) {
+        // Gedrueckt halten: erst ein Schritt, nach kurzer Pause immer schneller wiederholen
+        detectTapGestures(onPress = {
+            click()
+            val job = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                kotlinx.coroutines.delay(400)
+                var d = 150L
+                while (true) { click(); kotlinx.coroutines.delay(d); d = (d - 12).coerceAtLeast(35) }
+            }
+            tryAwaitRelease()
+            job.cancel()
+        })
+    } else Modifier.clickable(onClick = onClick)
+    Box(outer.background(HW.C.shaft, RoundedCornerShape(3.dp)).then(press).padding(inset)) {
         val keyShape = RoundedCornerShape(2.dp)
         Box(
             Modifier.fillMaxSize().clip(keyShape)

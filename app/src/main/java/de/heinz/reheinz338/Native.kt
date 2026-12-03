@@ -64,7 +64,24 @@ object Native {
     external fun gainReduction(): Float
     external fun setPcfPattern(i: Int)
     external fun getPcfPattern(): Int
-    external fun pcfNumber(): Int   // Nummer laut Handbuch (0-45, 47-54)
+    external fun pcfNumber(): Int
+    // Song-Automation (REC) und Muster-Werkzeuge
+    external fun setRecAuto(on: Boolean)
+    external fun recAuto(): Boolean
+    external fun autoCount(): Int
+    external fun autoAt(i: Int, out: IntArray): Boolean   // out = Position, Schluessel, Float-Bits
+    external fun autoAdd(pos: Int, key: Int, v: Float)
+    external fun autoClear()
+    external fun editShift(rack: Int, dir: Int): Boolean
+    external fun editTranspose(rack: Int, semis: Int): Boolean
+    external fun editRandom(rack: Int): Boolean
+    external fun editAlter(rack: Int): Boolean
+    external fun editCopy(rack: Int): Boolean
+    external fun editCut(rack: Int): Boolean
+    external fun editPaste(rack: Int): Boolean
+    external fun editHasClip(rack: Int): Boolean
+    external fun editUndo(): Boolean
+    external fun editCanUndo(): Boolean   // Nummer laut Handbuch (0-45, 47-54)
     external fun delaySteps(): Int
 
     external fun setStepLen(rack: Int, n: Int)

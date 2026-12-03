@@ -403,13 +403,13 @@ enum class TKind { REW, PLAY, STOP, FF, REC }
 
 /** Transporttaste mit Piktogramm. PLAY gruen hinterlegt, REC mit rotem Punkt. */
 @Composable
-fun TransportKey(kind: TKind, zone: Zone, modifier: Modifier, h: Dp, onClick: () -> Unit) {
+fun TransportKey(kind: TKind, zone: Zone, modifier: Modifier, h: Dp, on: Boolean = false, onClick: () -> Unit) {
     val inset = HW.G.buttonInsetPadding.dp
     val shape = RoundedCornerShape(2.dp)
     Box(modifier.height(h).background(HW.C.shaft, RoundedCornerShape(3.dp)).clickable(onClick = onClick).padding(inset)) {
         Box(Modifier.fillMaxSize().clip(shape)
-            .background(if (kind == TKind.PLAY) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(HW.C.playGreen, HW.C.playGreen)) else HW.keyBrush(zone, false), shape)
-            .border(HW.G.bevelWidthDp.dp, HW.C.bevelLight, shape), contentAlignment = Alignment.Center) {
+            .background(if (kind == TKind.PLAY) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(HW.C.playGreen, HW.C.playGreen)) else HW.keyBrush(zone, on), shape)
+            .border(HW.G.bevelWidthDp.dp, if (on) HW.C.recRed else HW.C.bevelLight, shape), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(14.dp)) {
                 val w = size.width; val hh = size.height
                 val white = HW.C.titleText
