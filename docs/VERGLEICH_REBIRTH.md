@@ -28,7 +28,7 @@ Legende: ✔ gleich · ✔? gleich laut Code und Host-Test, am Gerät noch nicht
 | Pattern-Wechsel am nächsten Anfang | ja | ja (am Anfang des Rack-Durchlaufs) | ✔ |
 | Schrittzahl 1–16 pro Rack | ja, sofort wirksam | ja | ✔ |
 | Rack ein/aus (Pattern-Schalter) | ja | über Mute | ~ |
-| **Shuffle je Rack ein/aus** | ja | nur global | ✖ |
+| **Shuffle je Rack ein/aus** | ja | Schalter SHUFFLE in ≡ › PATTERN EDIT je Rack (nicht im Rack selbst, wegen Layout-Freeze) | ✔? |
 | Clear | ja | ja (CLR) | ✔ |
 | Copy | Cut, Copy, Paste | COPY-Taste im Rack (Ziel-Pattern) plus CUT/COPY/PASTE und UNDO in ≡ → PATTERN EDIT | ✔? |
 | Shift Pattern/Drum links/rechts | ja | ≡ → PATTERN EDIT: SHIFT ◀ ▶ (rotiert im Ring innerhalb der Pattern-Länge) | ✔? |
@@ -86,7 +86,7 @@ Legende: ✔ gleich · ✔? gleich laut Code und Host-Test, am Gerät noch nicht
 
 | Punkt | ReBirth | RH-338 | |
 |---|---|---|---|
-| Songlänge | bis 999 Takte | 64 Takte | ≠ |
+| Songlänge | bis 999 Takte | bis 999 Takte | ✔? |
 | Pattern-Folge je Takt und Rack | ja | ja | ✔ |
 | Aufnahme der Pattern-Wechsel live (Play+REC) und schrittweise (Takt für Takt) | ja | live: Play + REC, Wechsel gilt ab dem nächsten Taktanfang und bleibt gehalten; schrittweise über SONG EDIT › TAKT | ✔? |
 | **Reglerbewegungen aufnehmen und abspielen (Automation)** | praktisch alle Regler | Bass-Regler, Drum-Regler, alle Effekt-Regler, Fader, Pan, Delay-Send; Raster 32tel; Alternativschalter nicht. Die Regler auf dem Bildschirm laufen beim Abspielen **nicht** sichtbar mit, der Klang folgt | ✔? |
@@ -103,8 +103,7 @@ Legende: ✔ gleich · ✔? gleich laut Code und Host-Test, am Gerät noch nicht
 ## Offen
 
 1. **Gerätetest Paket 3** (REC, PATTERN EDIT, Auto-Repeat).
-2. **Shuffle je Rack** ein/aus (heute nur global).
-3. **Songlänge bis 999** (heute 64 Takte).
+2. Gerätetest von Shuffle je Rack und Songlänge 999 (Song-Datei, BAR-Zähler).
 4. **Tap-Aufnahme**, „Copy touched controls to Loop/Song“, „Initialize Song from Pattern mode“, Alternativschalter in der Automation.
 5. Regler auf dem Bildschirm sollen beim Abspielen der Automation mitlaufen.
 6. Sound-Details (Drum-Parameter je Klang, Slide-Sonderfälle) nicht auf Gleichheit geprüft; PCF-Muster nach Textbeschreibung nachgebaut.
