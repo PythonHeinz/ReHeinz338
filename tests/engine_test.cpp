@@ -746,6 +746,26 @@ int main(int argc, char** argv) {
         CHECK(!v.vintage(), "VINTAGE: Projekt-Reset schaltet aus");
     }
 
+    {
+        // 22) Demo-Song "Acid Techno": Song-Modus, 32 Takte, Automation, endlich, nicht uebersteuert, Breakdown leiser
+        rh::Engine e(sr);
+        e.loadDemoProject();
+        CHECK(e.songMode() && e.songLen() == 32 && e.bpm() == 138.f && e.autoCount() > 30, "DEMO-SONG: Song-Modus, 32 Takte, 138 BPM, Automation");
+        e.setPlaying(true);
+        const int barS = int(4 * 60.0 / 138.0 * sr);
+        std::vector<float> all(((size_t(barS) * 21 * 2) / 512 + 1) * 512);
+        for (size_t i = 0; i < all.size(); i += 512) e.render(&all[i], 256);
+        bool fin = true; float pk = 0;
+        double rms[21] = {0};
+        for (int b = 0; b < 21; ++b) {
+            for (size_t i = size_t(b) * barS * 2; i < size_t(b + 1) * barS * 2; ++i) { fin = fin && std::isfinite(all[i]); pk = std::max(pk, std::fabs(all[i])); rms[b] += double(all[i]) * all[i]; }
+            rms[b] = std::sqrt(rms[b] / (2.0 * barS));
+        }
+        std::printf("   Demo-Song peak=%.3f Takt 8=%.3f Breakdown (Takt 18)=%.3f\n", pk, rms[7], rms[17]);
+        CHECK(fin && pk <= 1.0f, "DEMO-SONG: endlich und nicht uebersteuert");
+        CHECK(rms[17] < rms[7] * 0.85, "DEMO-SONG: Breakdown ist leiser als der Hauptteil");
+    }
+
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);
     return fails ? 1 : 0;
 }

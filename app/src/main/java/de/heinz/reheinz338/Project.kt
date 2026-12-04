@@ -175,7 +175,7 @@ object Project {
     }
 
     fun init(st: Studio) { Native.resetProject(); st.bpm = 124f; st.shuffle = 0f; Native.setBpm(124f); Native.setShuffle(0f); syncStudio(st) }
-    fun demo(st: Studio) { Native.loadDemoProject(); st.bpm = 124f; st.shuffle = 0f; Native.setBpm(124f); Native.setShuffle(0f); syncStudio(st) }
+    fun demo(st: Studio) { Native.loadDemoProject(); st.bpm = Native.getBpm(); st.shuffle = 0f; Native.setShuffle(0f); syncStudio(st) }
 
     // ---- Ablage ----
     class Entry(val name: String, val uri: Uri?, val file: File?)

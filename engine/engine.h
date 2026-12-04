@@ -69,7 +69,7 @@ public:
             setPan(r, defPan[r]);
         }
         for (auto& m : chMeter_) m.store(0.f);
-        loadDemo();
+        loadStartPattern();
     }
 
     // ---- UI-Thread: Transport ----
@@ -815,8 +815,8 @@ private:
     }
     void snapshot(int rack) { snap_.valid = true; snap_.rack = rack; snap_.pat = selPat_[rack].load(); readPatternAt(rack, snap_.pat, snap_.d); }
 
-    void loadDemo() {
-        // 808: Snare/Clap/Hats; 909: Bassdrum vier auf den Boden und offene Hats
+    /** Kleines Startmuster der Engine (wird vom Konstruktor und von den Host-Tests benutzt; die App laedt beim Start den Demo-Song). */
+    void loadStartPattern() {
         for (int s : {4, 12}) setDrumStep(0, D_SD, s, true);
         for (int s : {0, 4, 8, 12}) setDrumStep(0, D_CH, s, true);
         setDrumStep(0, D_CP, 12, true);
@@ -836,6 +836,103 @@ private:
         bass_[1].setParam(P303_CUTOFF, 0.5f);
         bass_[1].setParam(P303_VOLUME, 0.5f);
         songLen_.store(4);
+    }
+
+    /** Demo-Song "Acid Techno" (138 BPM, A-Moll, 32 Takte): Intro, Aufbau, Hauptteil, Breakdown mit Filterfahrt, zweiter Hauptteil, Outro.
+     *  Bass A = Acid-Linie (Saege), Bass B = rollender Unterbass (Rechteck), Drum 1 (808) = Hats/Clap/Percussion, Drum 2 (909) = Kick, Open Hat, Fills.
+     *  Song-Modus mit Automation (Cutoff, Resonanz, Delay-Send, Claves-Umschalter). */
+    void loadDemo() {
+        constexpr int E = 31;   // leeres Pattern (Pause im Song)
+        auto bassPat = [&](int bass, int pat, const int (&n)[16]) {
+            // n: 0 = Pause; sonst Note, +1000 = Accent, +2000 = Slide, +3000 = beides
+            for (int s = 0; s < kSteps; ++s) {
+                const int v = n[s];
+                const int note = v % 1000;
+                const bool acc = (v / 1000) & 1, sl = (v / 1000) & 2;
+                setPatBass(bass, pat, s, packStep(v != 0, acc, sl, v ? note : 36));
+            }
+        };
+        // Bass A: Acid-Linien (A1 = 33, C2 = 36, D2 = 38, E2 = 40, G2 = 43, A2 = 45, C3 = 48, D3 = 50, E3 = 52)
+        bassPat(0, 0, {1033, 33, 45, 0, 1033, 2036, 33, 0, 1040, 40, 2043, 33, 1033, 2045, 43, 2040});
+        bassPat(0, 1, {1033, 33, 33, 36, 1033, 2045, 43, 33, 1033, 40, 2040, 1043, 33, 33, 3048, 2045});
+        bassPat(0, 2, {1033, 0, 0, 33, 0, 0, 33, 0, 0, 0, 2036, 0, 1040, 0, 0, 0});
+        bassPat(0, 3, {1045, 45, 2048, 0, 1050, 2048, 45, 0, 1052, 52, 2050, 48, 1045, 2043, 45, 0});
+        // Bass B: rollender Unterbass auf den Zwischenschlaegen und eine hoehere Stimme
+        bassPat(1, 0, {0, 0, 33, 0, 0, 0, 33, 0, 0, 0, 33, 0, 0, 0, 1033, 33});
+        bassPat(1, 1, {0, 0, 1057, 0, 0, 57, 55, 0, 0, 0, 1060, 0, 0, 57, 55, 0});
+        // Drum 1 (808): Hats, Clap, Rim, Cowbell, Toms
+        auto dr = [&](int m, int pat, int voice, int mask) { setPatDrum(m, pat, voice, mask); };
+        dr(0, 0, D_CH, 0x4444);                                              // Intro: Hat auf den Zwischenschlaegen
+        dr(0, 1, D_CH, 0xAAAA); dr(0, 1, D_CP, 0x1010); dr(0, 1, D_RS, 0x8080); dr(0, 1, D_CB, 0x0800); dr(0, 1, D_COUNT, 0x4444);   // Hauptteil
+        dr(0, 2, D_CP, 0x1000); dr(0, 2, D_RS, 0x4040); dr(0, 2, D_CH, 0x0404);                                                       // Breakdown
+        dr(0, 3, D_CH, 0xAAAA); dr(0, 3, D_LT, 0x0300); dr(0, 3, D_MT, 0x0C00); dr(0, 3, D_HT, 0x3000); dr(0, 3, D_CP, 0xC000);       // Fill
+        // Drum 2 (909): Kick, Open Hat, Snare-Wirbel
+        dr(1, 0, D_BD, 0x1111);                                              // Intro: nur Kick
+        dr(1, 1, D_BD, 0x1111); dr(1, 1, D_OH, 0x4444); dr(1, 1, D_COUNT, 0x0101);                                                  // Hauptteil
+        dr(1, 2, D_OH, 0x0404); dr(1, 2, D_CY, 0x0001);                      // Breakdown ohne Kick
+        dr(1, 3, D_BD, 0x5111); dr(1, 3, D_SD, 0xF000); dr(1, 3, D_OH, 0x0444); dr(1, 3, D_COUNT, 0x8001);                          // Fill
+
+        // Klang: Bass A scharf mit viel Resonanz, Bass B dumpf und kurz
+        const float a303[P303_COUNT] = {0.30f, 0.65f, 0.75f, 0.35f, 0.8f, 0.f, 0.5f, 0.8f};
+        const float b303[P303_COUNT] = {0.30f, 0.45f, 0.40f, 0.20f, 0.5f, 1.f, 0.5f, 0.6f};
+        for (int i = 0; i < P303_COUNT; ++i) { bass_[0].setParam(i, a303[i]); bass_[1].setParam(i, b303[i]); }
+        // Drums: Level, Tune, Decay
+        d909_.setParam(D_BD, DP_LEVEL, 0.95f); d909_.setParam(D_BD, DP_TUNE, 0.42f); d909_.setParam(D_BD, DP_DECAY, 0.55f); d909_.setParam(D_BD, DP_ATT, 0.65f);
+        d909_.setParam(D_OH, DP_LEVEL, 0.6f); d909_.setParam(D_OH, DP_DECAY, 0.35f);
+        d909_.setParam(D_SD, DP_LEVEL, 0.65f); d909_.setParam(D_CY, DP_LEVEL, 0.55f);
+        d808_.setParam(D_CH, DP_LEVEL, 0.5f); d808_.setParam(D_CP, DP_LEVEL, 0.75f); d808_.setParam(D_RS, DP_LEVEL, 0.55f);
+        d808_.setParam(D_CB, DP_LEVEL, 0.4f); d808_.setParam(D_LT, DP_LEVEL, 0.65f); d808_.setParam(D_MT, DP_LEVEL, 0.65f); d808_.setParam(D_HT, DP_LEVEL, 0.65f);
+        gain_[0].store(0.72f); gain_[1].store(0.65f); gain_[2].store(0.75f); gain_[3].store(0.76f);
+        distSend_[0].store(true); pcfSend_[0].store(false);
+        fx_.set(FX_DIST_ON, 1.f); fx_.set(FX_DIST_DRIVE, 0.45f); fx_.set(FX_DIST_SHAPE, 0.3f); fx_.set(FX_DIST_MIX, 0.4f);
+        fx_.set(FX_DLY_ON, 1.f); fx_.set(FX_DLY_TIME, 5.f / 31.f); fx_.set(FX_DLY_FB, 0.4f); fx_.set(FX_DLY_MIX, 0.35f);
+        delaySend_[0].store(0.12f);
+
+        // Song: Takt -> Pattern je Rack (Bass A, Bass B, Drum 1, Drum 2)
+        auto rows = [&](int from, int to, int a, int b, int d1, int d2) {
+            for (int bar = from; bar <= to; ++bar) { setSongPattern(bar, 0, a); setSongPattern(bar, 1, b); setSongPattern(bar, 2, d1); setSongPattern(bar, 3, d2); }
+        };
+        rows(0, 1, E, E, 0, 0);       // Intro: Kick und Hat
+        rows(2, 3, 2, E, 0, 0);       // Acid kommt sparsam dazu
+        rows(4, 7, 0, E, 1, 1);       // Hauptteil 1: volle Drums und Acid-Linie
+        rows(8, 11, 0, 0, 1, 1);      // Unterbass setzt ein
+        rows(12, 13, 1, 0, 1, 1);     // Variation
+        rows(14, 14, 1, 1, 1, 1);
+        rows(15, 15, 1, 1, 3, 3);     // Fill
+        rows(16, 19, 2, E, 2, 2);     // Breakdown ohne Kick
+        rows(20, 21, 0, E, 0, 0);     // Aufbau
+        rows(22, 22, 0, 0, 0, 1);
+        rows(23, 23, 0, 0, 3, 3);     // Fill
+        rows(24, 26, 3, 1, 1, 1);     // Hauptteil 2: Acid eine Oktave hoeher
+        rows(27, 27, 3, 1, 3, 3);     // Fill
+        rows(28, 29, 1, 0, 1, 1);
+        rows(30, 31, 2, E, 0, 0);     // Outro
+        songLen_.store(32);
+        songMode_.store(true);
+        selPat_[0].store(0); selPat_[1].store(0); selPat_[2].store(1); selPat_[3].store(1);
+        playPat_[0].store(0); playPat_[1].store(0); playPat_[2].store(1); playPat_[3].store(1);
+        bpm_.store(138.f);
+
+        // Automation (Position = Takt * 32 + Raster): Anfangswerte, Filterfahrten, Delay, Umschalter
+        auto ev = [&](int bar, int sub, uint32_t key, float v) { autoInsert(bar * kGridPerBar + sub, key, v); };
+        const uint32_t kCut = autoKey(AK_BASS, 0, P303_CUTOFF), kRes = autoKey(AK_BASS, 0, P303_RESO);
+        const uint32_t kDlyA = autoKey(AK_DLYSEND, 0, 0), kDly808 = autoKey(AK_DLYSEND, 2, 0), kAlt = autoKey(AK_ALT, 0, D_RS);
+        ev(0, 0, kCut, 0.30f); ev(0, 0, kRes, 0.65f); ev(0, 0, kDlyA, 0.12f); ev(0, 0, kDly808, 0.f); ev(0, 0, kAlt, 0.f);
+        ev(2, 0, kCut, 0.34f); ev(3, 0, kCut, 0.40f);
+        for (int bar = 4; bar <= 11; ++bar) ev(bar, 0, kCut, 0.35f + 0.05f * (bar - 4));            // Aufbau: Cutoff steigt Takt fuer Takt
+        ev(12, 0, kCut, 0.48f); ev(13, 0, kCut, 0.58f); ev(14, 0, kCut, 0.68f); ev(15, 0, kCut, 0.80f);
+        ev(15, 0, kDly808, 0.45f); ev(16, 0, kDly808, 0.f);                                          // Fill mit Echo
+        ev(16, 0, kCut, 0.22f); ev(16, 0, kDlyA, 0.5f);                                               // Breakdown: dunkel, viel Echo
+        for (int bar = 17; bar <= 19; ++bar) ev(bar, 0, kCut, 0.22f + 0.06f * (bar - 16));
+        ev(20, 0, kDlyA, 0.25f);
+        for (int h = 0; h < 8; ++h) {                                                                  // Aufbau: Cutoff und Resonanz ziehen an
+            ev(20 + h / 2, (h % 2) * 16, kCut, 0.40f + 0.07f * h);
+            ev(20 + h / 2, (h % 2) * 16, kRes, 0.65f + 0.025f * h);
+        }
+        ev(23, 0, kDly808, 0.45f); ev(24, 0, kDly808, 0.f);
+        ev(24, 0, kCut, 0.62f); ev(24, 0, kRes, 0.65f); ev(24, 0, kDlyA, 0.12f); ev(24, 0, kAlt, 1.f);   // Hauptteil 2: Claves statt Rim
+        ev(26, 0, kCut, 0.80f); ev(28, 0, kCut, 0.55f);
+        ev(30, 0, kCut, 0.35f); ev(30, 0, kDlyA, 0.45f); ev(30, 0, kAlt, 0.f); ev(31, 0, kCut, 0.25f);
     }
 
     float sr_;

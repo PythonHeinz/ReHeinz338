@@ -78,11 +78,11 @@ private fun ReHeinzApp() {
     val prefs = remember { ctx.getSharedPreferences("ui", 0) }
     if (!Project.bootDone) {
         Project.bootDone = true
-        if (prefs.getString("start", "demo") == "init") Native.resetProject()
+        if (prefs.getString("start", "demo") == "init") Native.resetProject() else Native.loadDemoProject()
     }
     val st = remember {
         Studio().apply {
-            bpm = 124f
+            bpm = Native.getBpm()
             songLen = Native.songLen(); loopStart = Native.loopStart(); loopLen = Native.loopLen()
             loopOn = Native.loopOn(); songMode = Native.songMode()
             wall = prefs.getBoolean("wall", false)
