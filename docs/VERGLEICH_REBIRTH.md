@@ -103,6 +103,6 @@ Legende: ✔ gleich · ✔? gleich laut Code und Host-Test, am Gerät noch nicht
 ## Offen
 
 1. Gerätetest von INIT LOOP, Alternativschaltern in der Automation, TAP REC und VINTAGE (Abschluss-Jam). Bestätigt am Gerät sind Paket 1 und 2, Paket 3, Shuffle je Rack, Songlänge 999, INIT SONG und COPY TOUCHED.
-2. Regler auf dem Bildschirm laufen beim Abspielen der Automation nicht mit (bewusst zurückgestellt).
+2. Regler auf dem Bildschirm laufen bei der Song-Wiedergabe mit, und die Pattern-Anzeige folgt dem Song (04.12.2026, Gerätetest offen); die Aktualisierung geschieht bei jedem Automationsereignis, nicht flüssig im 32tel-Raster.
 3. Nicht umgesetzt: MIDI, Tastaturbedienung, Mods, Löschen per Shift+Tab beim Tippen.
 4. Sound-Details (Drum-Parameter je Klang, Slide-Sonderfälle, Vintage-Faktor) nicht auf Gleichheit geprüft; PCF-Muster nach Textbeschreibung nachgebaut.
