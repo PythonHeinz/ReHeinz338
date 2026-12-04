@@ -21,6 +21,31 @@ object Project {
 
     /** Start-Verhalten wird nur einmal je Prozess angewendet (die Engine lebt weiter, wenn die App im Hintergrund war). */
     var bootDone = false
+    /** Automatische Wiederherstellung nur einmal je Prozess (nach dem Neustart der App, nicht beim Zurueckkehren aus dem Hintergrund). */
+    var autoDone = false
+
+    private fun autoFile(ctx: Context) = File(ctx.filesDir, "autosave.json")
+
+    /** Schreibt den Text atomar (erst temporaer, dann umbenennen), damit ein Abbruch keine halbe Datei hinterlaesst. */
+    fun writeAuto(ctx: Context, json: String) {
+        try {
+            val f = autoFile(ctx)
+            val t = File(f.parentFile, "autosave.tmp")
+            t.writeText(json)
+            if (!t.renameTo(f)) { f.delete(); t.renameTo(f) }
+        } catch (_: Exception) { /* Sicherung ist best effort */ }
+    }
+
+    fun autoSave(ctx: Context, st: Studio) {
+        try { writeAuto(ctx, snapshot(st)) } catch (_: Exception) { }
+    }
+
+    /** Stellt den zuletzt automatisch gesicherten Stand her; false, wenn es keinen gibt oder er unbrauchbar ist. */
+    fun autoLoad(ctx: Context, st: Studio): Boolean {
+        val f = autoFile(ctx)
+        if (!f.exists()) return false
+        return try { restore(st, f.readText()); true } catch (_: Exception) { demo(st); false }
+    }
 
     private fun arr(vararg v: Int) = JSONArray().also { a -> v.forEach { a.put(it) } }
     private fun farr(n: Int, f: (Int) -> Float) = JSONArray().also { a -> for (i in 0 until n) a.put(f(i).toDouble()) }

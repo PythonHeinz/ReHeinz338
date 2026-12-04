@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,10 +58,17 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        // Stand sichern, damit er nach dem Beenden der App durch das System wieder da ist
+        saveHook?.invoke()
         // Im Hintergrund kein Ton und kein Stream
         Native.setPlaying(false)
         Native.stop()
         super.onStop()
+    }
+
+    companion object {
+        /** Wird von der Oberflaeche gesetzt und sichert den aktuellen Stand (siehe Project.autoSave). */
+        @Volatile var saveHook: (() -> Unit)? = null
     }
 }
 
@@ -78,6 +86,18 @@ private fun ReHeinzApp() {
             songLen = Native.songLen(); loopStart = Native.loopStart(); loopLen = Native.loopLen()
             loopOn = Native.loopOn(); songMode = Native.songMode()
             wall = prefs.getBoolean("wall", false)
+        }
+    }
+    if (!Project.autoDone) { Project.autoDone = true; Project.autoLoad(ctx, st) }
+    DisposableEffect(st) {
+        MainActivity.saveHook = { Project.autoSave(ctx, st) }
+        onDispose { MainActivity.saveHook = null }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            val json = Project.snapshot(st)
+            withContext(Dispatchers.IO) { Project.writeAuto(ctx, json) }
         }
     }
     var showUpdate by remember { mutableStateOf(false) }
@@ -519,7 +539,7 @@ private fun SetDialog(st: Studio, prefs: android.content.SharedPreferences, onCl
     var files by remember { mutableStateOf<List<Project.Entry>>(emptyList()) }
     var sel by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf<String?>(null) }   // "init" | "demo" | "delete" | "load"
-    var status by remember { mutableStateOf("Songs liegen in Music/ReHeinz338/Songs und überleben jedes UPD.") }
+    var status by remember { mutableStateOf("Der letzte Stand wird beim Verlassen automatisch gesichert und beim nächsten Start geladen („Start mit“ gilt nur, solange es noch keinen gibt). Songs liegen in Music/ReHeinz338/Songs und überleben jedes UPD.") }
     fun refresh() { scope.launch { files = withContext(Dispatchers.IO) { try { Project.list(ctx) } catch (e: Exception) { emptyList() } } } }
     LaunchedEffect(Unit) { refresh() }
     val maxH = (LocalConfiguration.current.screenHeightDp * 0.62f).dp
