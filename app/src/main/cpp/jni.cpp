@@ -94,6 +94,10 @@ JNIEXPORT void JNICALL FN(setPlaying)(JNIEnv*, jobject, jboolean on) {
 JNIEXPORT void JNICALL FN(setBpm)(JNIEnv*, jobject, jfloat v) {
     if (auto* e = g.engine()) e->setBpm(v);
 }
+JNIEXPORT jint JNICALL FN(autoRev)(JNIEnv*, jobject) {
+    if (auto* e = g.engine()) return static_cast<jint>(e->autoRev());
+    return 0;
+}
 JNIEXPORT jfloat JNICALL FN(getBpm)(JNIEnv*, jobject) {
     if (auto* e = g.engine()) return e->bpm();
     return 124.f;

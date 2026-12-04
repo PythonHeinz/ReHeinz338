@@ -44,6 +44,9 @@ class Studio {
     var loopStart by mutableIntStateOf(0)
     var loopLen by mutableIntStateOf(4)
     var songLen by mutableIntStateOf(4)
+    var autoTick by mutableIntStateOf(0)
+    var lastAutoRev = -1
+    val lastPat = IntArray(4) { -1 }
     var wall by mutableStateOf(false)          // Querformat: WAND statt FOKUS
     var zoom by mutableStateOf<Zoom?>(null)    // offenes Zoom-Panel der Wand
     var focus by mutableIntStateOf(0)          // 0..3 Racks, 4 FX
@@ -320,6 +323,7 @@ fun BassWave(b: Int, z: Zone) {
 
 @Composable
 fun BassKnobs(b: Int, knob: Dp, z: Zone) {
+    LocalAutoTick.current   // Song-Automation: Werte neu lesen
     val ids = intArrayOf(6, 0, 1, 2, 3, 4)
     val defs = floatArrayOf(0.5f, 0.35f, 0.6f, 0.6f, 0.4f, 0.7f)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -364,6 +368,7 @@ fun RackRail(st: Studio, modifier: Modifier) {
 /** Gemeinsame Kopfzeile aller FX-Blocks: Titelbalken (mit LED), optional Ein/Aus. */
 @Composable
 private fun FxPanel(title: String, color: Color, powerId: Int?, rev: Int = 0, lvl: Float? = null, content: @Composable ColumnScope.() -> Unit) {
+    val tick = LocalAutoTick.current   // Song-Automation: Inhalt neu lesen
     val z = HW.Fx
     var on by remember(rev) { mutableStateOf(powerId == null || Native.getFx(powerId) > 0.5f) }
     Column(Modifier.fillMaxWidth().zoneBg(z), verticalArrangement = Arrangement.spacedBy(3.dp)) {

@@ -170,6 +170,8 @@ public:
     }
     int selectedPattern(int rack) const { return selPat_[rack & 3].load(); }
     int playingPattern(int rack) const { return playPat_[rack & 3].load(); }
+    /** Zaehler: wird bei jedem angewendeten Automationsereignis erhoeht (die Oberflaeche liest daran ab, wann Regler neu zu lesen sind). */
+    uint32_t autoRev() const { return autoRev_.load(std::memory_order_relaxed); }
     void clearPattern(int rack) {
         if (rack < 2) { for (auto& s : bassSteps_[rack][selPat_[rack].load()]) s.store(packStep(false, false, false, 36)); }
         else pat_[rack - 2][selPat_[rack].load()].clear();
@@ -689,7 +691,13 @@ private:
         for (int r = 0; r < RACK_COUNT; ++r) {
             local[r] = static_cast<int>(t % stepLen_[r].load());
             curRack_[r].store(local[r]);
-            if (songMode_.load()) { if (s16 == 0) playPat_[r].store(song_[bar_][r].load()); }
+            if (songMode_.load()) {
+                if (s16 == 0) {
+                    const int sp = song_[bar_][r].load();
+                    playPat_[r].store(sp);
+                    if (!punch_[r].load()) selPat_[r].store(static_cast<int>(sp));   // Anzeige folgt dem Song (ausser bei REC mit Hand am Pattern-Wahler)
+                }
+            }
             else if (local[r] == 0) playPat_[r].store(selPat_[r].load());
         }
         if (localLog) localLog->push_back({local[0], local[1], local[2], local[3]});
@@ -729,6 +737,7 @@ private:
         auto_.insert(it, AutoEv{pos, key, val});
     }
     void applyAuto(uint32_t key, float v) {
+        autoRev_.fetch_add(1, std::memory_order_relaxed);
         const int kind = static_cast<int>(key >> 16), a = static_cast<int>((key >> 8) & 255), b = static_cast<int>(key & 255);
         switch (kind) {
             case AK_FX: fx_.set(b, v); break;
@@ -913,26 +922,29 @@ private:
         playPat_[0].store(0); playPat_[1].store(0); playPat_[2].store(1); playPat_[3].store(1);
         bpm_.store(138.f);
 
-        // Automation (Position = Takt * 32 + Raster): Anfangswerte, Filterfahrten, Delay, Umschalter
+        // Automation (Position = Takt * 32 + Raster): Anfangswerte, weiche Filterfahrten (alle 8 Raster = Viertel-Takt), Delay, Umschalter
         auto ev = [&](int bar, int sub, uint32_t key, float v) { autoInsert(bar * kGridPerBar + sub, key, v); };
+        auto ramp = [&](int bar0, int bar1, float v0, float v1, uint32_t key) {   // linear von Takt bar0 bis Takt bar1 (Anfang)
+            const int n = (bar1 - bar0) * 4;
+            for (int i = 0; i <= n; ++i) ev(bar0 + i / 4, (i % 4) * 8, key, v0 + (v1 - v0) * i / float(n));
+        };
         const uint32_t kCut = autoKey(AK_BASS, 0, P303_CUTOFF), kRes = autoKey(AK_BASS, 0, P303_RESO);
         const uint32_t kDlyA = autoKey(AK_DLYSEND, 0, 0), kDly808 = autoKey(AK_DLYSEND, 2, 0), kAlt = autoKey(AK_ALT, 0, D_RS);
-        ev(0, 0, kCut, 0.30f); ev(0, 0, kRes, 0.65f); ev(0, 0, kDlyA, 0.12f); ev(0, 0, kDly808, 0.f); ev(0, 0, kAlt, 0.f);
-        ev(2, 0, kCut, 0.34f); ev(3, 0, kCut, 0.40f);
-        for (int bar = 4; bar <= 11; ++bar) ev(bar, 0, kCut, 0.35f + 0.05f * (bar - 4));            // Aufbau: Cutoff steigt Takt fuer Takt
-        ev(12, 0, kCut, 0.48f); ev(13, 0, kCut, 0.58f); ev(14, 0, kCut, 0.68f); ev(15, 0, kCut, 0.80f);
-        ev(15, 0, kDly808, 0.45f); ev(16, 0, kDly808, 0.f);                                          // Fill mit Echo
-        ev(16, 0, kCut, 0.22f); ev(16, 0, kDlyA, 0.5f);                                               // Breakdown: dunkel, viel Echo
-        for (int bar = 17; bar <= 19; ++bar) ev(bar, 0, kCut, 0.22f + 0.06f * (bar - 16));
+        ev(0, 0, kRes, 0.65f); ev(0, 0, kDlyA, 0.12f); ev(0, 0, kDly808, 0.f); ev(0, 0, kAlt, 0.f);
+        ramp(0, 4, 0.30f, 0.40f, kCut);            // Intro: Cutoff oeffnet leicht
+        ramp(4, 12, 0.35f, 0.62f, kCut);           // Aufbau Hauptteil 1
+        ramp(12, 16, 0.48f, 0.82f, kCut);          // Variation steigert sich bis zum Fill
+        ev(15, 0, kDly808, 0.45f); ev(16, 0, kDly808, 0.f);   // Fill mit Echo
+        ev(16, 0, kDlyA, 0.5f);                    // Breakdown: viel Echo
+        ramp(16, 20, 0.20f, 0.42f, kCut);          // Breakdown: dunkel, oeffnet langsam
         ev(20, 0, kDlyA, 0.25f);
-        for (int h = 0; h < 8; ++h) {                                                                  // Aufbau: Cutoff und Resonanz ziehen an
-            ev(20 + h / 2, (h % 2) * 16, kCut, 0.40f + 0.07f * h);
-            ev(20 + h / 2, (h % 2) * 16, kRes, 0.65f + 0.025f * h);
-        }
+        ramp(20, 24, 0.40f, 0.95f, kCut);          // Aufbau: Filterfahrt nach oben
+        ramp(20, 24, 0.65f, 0.88f, kRes);          // und Resonanz zieht an
         ev(23, 0, kDly808, 0.45f); ev(24, 0, kDly808, 0.f);
         ev(24, 0, kCut, 0.62f); ev(24, 0, kRes, 0.65f); ev(24, 0, kDlyA, 0.12f); ev(24, 0, kAlt, 1.f);   // Hauptteil 2: Claves statt Rim
-        ev(26, 0, kCut, 0.80f); ev(28, 0, kCut, 0.55f);
-        ev(30, 0, kCut, 0.35f); ev(30, 0, kDlyA, 0.45f); ev(30, 0, kAlt, 0.f); ev(31, 0, kCut, 0.25f);
+        ramp(24, 28, 0.62f, 0.85f, kCut);
+        ramp(28, 30, 0.85f, 0.55f, kCut);
+        ramp(30, 32, 0.40f, 0.20f, kCut); ev(30, 0, kDlyA, 0.45f); ev(30, 0, kAlt, 0.f);
     }
 
     float sr_;
@@ -979,6 +991,7 @@ private:
     std::atomic<int> tapReq_{-1};
     std::vector<std::pair<uint32_t, float>> touched_;   // nur UI-Thread
     std::atomic<bool> punch_[RACK_COUNT] = {};
+    std::atomic<uint32_t> autoRev_{0};
     Act act_[8] = {};
     double halfAt_ = 0.0;
     bool halfPending_ = false, discont_ = false;

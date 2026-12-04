@@ -114,6 +114,15 @@ private fun ReHeinzApp() {
             for (i in 0 until 4) st.fxLvl[i] = Native.fxLevel(i)
             st.gr = Native.gainReduction()
             st.recOn = Native.recAuto()
+            // Song-Wiedergabe: Pattern-Anzeige und Regler folgen dem Song (nur bei echten Aenderungen neu zeichnen)
+            val ar = Native.autoRev()
+            var changed = false
+            if (ar != st.lastAutoRev) { st.lastAutoRev = ar; st.autoTick++; changed = true }
+            for (r in 0 until 4) {
+                val pv = Native.selectedPattern(r) * 64 + Native.playingPattern(r)
+                if (pv != st.lastPat[r]) { st.lastPat[r] = pv; changed = true }
+            }
+            if (changed) st.bump()
             if (st.songMode) st.bar = Native.songBar()   // im Pattern-Modus bleibt die Taktanzeige stehen
             delay(30)
         }
@@ -124,9 +133,11 @@ private fun ReHeinzApp() {
         st.zoom = null
         prefs.edit().putBoolean("wall", st.wall).apply()
     }
-    Box(Modifier.fillMaxSize().background(HW.C.appBackground).safeDrawingPadding()) {
-        if (landscape) LandscapeStudio(st, toggleWall, { showUpdate = true }, { showExport = true })
-        else PortraitStudio(st, { showUpdate = true }, { showExport = true })
+    androidx.compose.runtime.CompositionLocalProvider(LocalAutoTick provides st.autoTick) {
+        Box(Modifier.fillMaxSize().background(HW.C.appBackground).safeDrawingPadding()) {
+            if (landscape) LandscapeStudio(st, toggleWall, { showUpdate = true }, { showExport = true })
+            else PortraitStudio(st, { showUpdate = true }, { showExport = true })
+        }
     }
     if (showUpdate) UpdateDialog { showUpdate = false }
     if (showExport) ExportDialog(st) { showExport = false }

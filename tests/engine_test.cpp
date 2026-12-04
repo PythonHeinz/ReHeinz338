@@ -764,6 +764,9 @@ int main(int argc, char** argv) {
         std::printf("   Demo-Song peak=%.3f Takt 8=%.3f Breakdown (Takt 18)=%.3f\n", pk, rms[7], rms[17]);
         CHECK(fin && pk <= 1.0f, "DEMO-SONG: endlich und nicht uebersteuert");
         CHECK(rms[17] < rms[7] * 0.85, "DEMO-SONG: Breakdown ist leiser als der Hauptteil");
+        bool follow = true;
+        for (int r = 0; r < 4; ++r) follow = follow && e.selectedPattern(r) == e.playingPattern(r);
+        CHECK(follow && e.autoRev() > 20, "DEMO-SONG: Anzeige folgt dem Song, Automationszaehler laeuft");
     }
 
     std::printf("%s (%d Fehler)\n", fails ? "FEHLER" : "ALLES OK", fails);

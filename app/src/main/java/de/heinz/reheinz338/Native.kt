@@ -11,6 +11,7 @@ object Native {
     external fun setPlaying(on: Boolean)
     external fun setBpm(v: Float)
     external fun getBpm(): Float
+    external fun autoRev(): Int
     external fun setShuffle(v: Float)
     external fun setGain(ch: Int, v: Float)
     external fun currentStep(): Int

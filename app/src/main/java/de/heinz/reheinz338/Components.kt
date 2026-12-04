@@ -159,6 +159,9 @@ internal fun knobColors(s: KnobStyle): Pair<Color, Color> = when (s) {
 }
 
 /** Drehregler: senkrecht ziehen, Doppeltipp = Grundwert. Wert 0..1. Skalenstriche und weisser Zeiger. */
+/** Zaehler der Song-Automation: wer ihn liest, wird bei jedem Automationsereignis neu gezeichnet und liest seine Reglerwerte neu aus der Engine. */
+val LocalAutoTick = androidx.compose.runtime.compositionLocalOf { 0 }
+
 @Composable
 fun Knob(label: String, value: Float, def: Float, size: Dp, zone: Zone, style: KnobStyle = zone.knob, labelSize: Float = HW.G.silkscreenTextSize, ticks: Boolean = true, pointerColor: Color? = null, knurl: Boolean = false, labelAbove: Boolean = false, onChange: (Float) -> Unit) {
     val state = remember { mutableFloatStateOf(value) }

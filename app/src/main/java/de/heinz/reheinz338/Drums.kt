@@ -49,6 +49,7 @@ private const val LBL2 = 5.6f   // DRUM 2: engere Zellen, Beschriftungen duerfen
 
 @Composable
 private fun Slot(h: androidx.compose.ui.unit.Dp, content: @Composable () -> Unit) {
+    LocalAutoTick.current   // Song-Automation: Inhalt neu lesen
     Box(Modifier.height(h), contentAlignment = Alignment.Center) { content() }
 }
 
@@ -113,6 +114,7 @@ private val ORANGE_TITLE get() = HW.C.d2BlockTitle
 
 @Composable
 private fun D2Knob(k: KRef?, kd: androidx.compose.ui.unit.Dp, z: Zone, modifier: Modifier) {
+    LocalAutoTick.current   // Song-Automation: Werte neu lesen
     val c = LocalCompact.current
     val kd = if (c) kd * 0.7f else kd
     val ls = if (c) 5f else LBL2
